@@ -91,7 +91,7 @@ router.patch("/:id", async (req, res) => {
   if (req.body.title !== undefined) item.title = String(req.body.title).trim();
   if (req.body.description !== undefined) item.description = String(req.body.description).trim();
   if (req.body.priority !== undefined && ["low", "medium", "high", "urgent"].includes(req.body.priority)) item.priority = req.body.priority;
-  if (req.body.status === "done") {
+  if (req.body.status === "done" || Number(req.body.progress) === 100) {
     const hasIncompleteDescendants = async id => {
       const children = await WorkItem.find({ parentId: id }).select("_id status");
       for (const child of children) {
