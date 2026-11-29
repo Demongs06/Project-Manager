@@ -74,7 +74,7 @@ router.get("/team", requireAuth, async (req, res) => {
     : req.user.role === "lead"
       ? { $or: [{ _id: req.user._id }, { leadId: req.user._id }] }
       : { _id: req.user._id };
-  const users = await User.find(filter).select("name email role managerId").sort({ name: 1 });
+  const users = await User.find(filter).select("name email role managerId leadId").sort({ name: 1 });
   res.json({ users });
 });
 
