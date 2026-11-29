@@ -8,6 +8,10 @@ import { requireAuth } from "../middleware/auth.js";
 const router = Router();
 router.use(requireAuth);
 
+function publish(req, projectId) {
+  req.app.get("io").to(`project:${projectId}`).emit("project:changed", { projectId: String(projectId) });
+}
+
 async function getProjectAccess(projectId, user) {
   const project = await Project.findById(projectId);
   if (!project) return { error: 404, message: "Project not found." };
@@ -69,6 +73,7 @@ router.post("/", async (req, res) => {
     assigneeId: assignee._id, assignedBy: req.user._id, createdBy: req.user._id,
     dueDate: dueDate || undefined, priority: ["low", "medium", "high", "urgent"].includes(priority) ? priority : "medium"
   });
+  publish(req, projectId);
   res.status(201).json({ item });
 });
 
@@ -103,6 +108,7 @@ router.patch("/:id", async (req, res) => {
   }
   if (req.body.dueDate !== undefined) item.dueDate = req.body.dueDate || null;
   await item.save();
+  publish(req, item.projectId);
   res.json({ item });
 });
 
@@ -120,6 +126,7 @@ router.delete("/:id", async (req, res) => {
   };
   await descendants(item._id);
   await item.deleteOne();
+  publish(req, item.projectId);
   res.json({ success: true });
 });
 
