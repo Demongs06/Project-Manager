@@ -1,1 +1,73 @@
-# Project-Manager 
+# Project Manager
+
+A team-first project management application built around a real reporting and delegation hierarchy.
+
+## How work flows
+
+- **Manager** creates projects, creates top-level milestones and assigns them to team leads.
+- **Team lead** breaks assigned milestones into tasks and assigns those tasks to members who report to that lead.
+- **Team member** breaks their assigned tasks into smaller subtasks and tracks their own progress.
+- Subtasks can be nested further. Parent progress is calculated from its children, and project progress rolls up from top-level work.
+
+The API enforces the reporting hierarchy; the UI is not the security boundary.
+
+## Stack
+
+- Frontend: React, Vite, Tailwind CSS, React Router
+- API: Node.js, Express 5
+- Database: MongoDB Atlas with Mongoose
+- Authentication: bcrypt password hashes and signed, HTTP-only session cookies
+- Hosting configuration: Netlify (frontend) and Render (API)
+
+## Run locally
+
+1. Create a MongoDB database.
+2. Copy `backend/.env.example` to `backend/.env` and set `MONGODB_URI`, a long random `JWT_SECRET`, and `CLIENT_URL=http://localhost:5173`.
+3. In `backend`, run `npm install` then `npm run dev`.
+4. Copy `frontend/.env.example` to `frontend/.env`.
+5. In `frontend`, run `npm install` then `npm run dev`.
+6. Open the Vite URL. The first registered account becomes the workspace manager. Registration closes after that first account is created.
+
+## Team setup
+
+1. The manager creates a project.
+2. In **Team**, the manager creates team lead accounts.
+3. In a project, the manager adds the first milestone and assigns it to a lead. That lead is automatically granted access to the project.
+4. The lead creates member accounts from **Team**. Those members report to that lead.
+5. The lead opens the assigned milestone, creates child tasks and assigns them to their own members.
+6. Members create subtasks beneath work assigned to them and update statuses as they work.
+
+Use unique temporary passwords of at least 10 characters when creating team accounts and share them securely.
+
+## Deployment
+
+### Render
+
+Deploy the repository using `render.yaml` or create a Node web service with root directory `backend`, build command `npm install`, and start command `npm start`. Set:
+
+- `MONGODB_URI`: MongoDB Atlas connection string
+- `JWT_SECRET`: long random secret
+- `CLIENT_URL`: exact Netlify site origin (no trailing slash)
+- `NODE_ENV=production`
+
+Allow the Render service to reach your Atlas cluster.
+
+### Netlify
+
+Import the repository. `netlify.toml` sets the frontend base directory and build output. Set `VITE_API_URL` to the deployed Render API URL plus `/api`, for example `https://your-api.onrender.com/api`.
+
+After deployment, set the Render `CLIENT_URL` to the exact Netlify origin. Redeploy both services after changing environment variables.
+
+## Important security behavior
+
+- Passwords are stored as bcrypt hashes.
+- Session cookies are HTTP-only and secure in production.
+- Only the first account can self-register as manager; later accounts are created by managers or team leads.
+- Managers delegate project work to their own leads.
+- Leads can assign tasks only to members who report to them.
+- Members can create subtasks only beneath work assigned to them.
+- Project access is checked by the API on every protected request.
+
+## Current scope
+
+This first implementation includes account setup, role-based team creation, projects, nested work items, status/priority/deadline fields, and hierarchical progress indicators. Email invitations, password reset, file attachments, comments, notifications, audit history, and calendar integrations are not included yet.
