@@ -104,7 +104,17 @@ router.patch("/:id", async (req, res) => {
   }
   if (req.body.status !== undefined && ["todo", "in-progress", "review", "done"].includes(req.body.status)) {
     item.status = req.body.status;
+    if (item.status === "done") item.progress = 100;
+    if (item.status === "todo") item.progress = 0;
     item.completedAt = item.status === "done" ? new Date() : null;
+  }
+  if (req.body.progress !== undefined && req.body.status !== "done") {
+    const progress = Number(req.body.progress);
+    if (!Number.isInteger(progress) || progress < 0 || progress > 100)
+      return res.status(400).json({ message: "Progress must be a whole number from 0 to 100." });
+    item.progress = progress;
+    if (progress === 100) { item.status = "done"; item.completedAt = new Date(); }
+    else if (item.status === "done") { item.status = "in-progress"; item.completedAt = null; }
   }
   if (req.body.dueDate !== undefined) item.dueDate = req.body.dueDate || null;
   await item.save();
