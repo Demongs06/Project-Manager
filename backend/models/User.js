@@ -6,6 +6,7 @@ const userSchema = new mongoose.Schema({
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, enum: ["manager", "lead", "member"], default: "member" },
   managerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+  leadId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   active: { type: Boolean, default: true }
 }, { timestamps: true });
 
