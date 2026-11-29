@@ -39,6 +39,17 @@ The API enforces the reporting hierarchy; the UI is not the security boundary.
 
 Use unique temporary passwords of at least 10 characters when creating team accounts and share them securely.
 
+## Tickets and live progress
+
+- Employees can raise tickets against work assigned to them.
+- Team leads can raise tickets for their own work or work assigned to their direct reports.
+- Managers can raise tickets for work in their projects.
+- Ticket visibility follows the reporting chain: employee, responsible team lead, and manager.
+- Each open ticket subtracts 10 percentage points from the linked work item's effective completion. Each resolved ticket restores 10 points.
+- Effective progress is clamped between 0% and 100%. A parent item's progress is calculated from its children, then adjusted for tickets linked directly to that parent.
+- Team leads and managers can resolve tickets. The project page uses authenticated Socket.IO rooms to refresh ticket lists and progress bars live for everyone currently viewing that project.
+- Leaf tasks have a base completion slider. The displayed percentage is the base completion minus open-ticket penalties.
+
 ## Deployment
 
 ### Render
