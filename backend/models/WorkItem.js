@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 const workItemSchema = new mongoose.Schema({
-  projectId: { type: mongoose.Schema.Types.ObjectId, ref: "Project", required: true, index: true },
+  parentId: { type: mongoose.Schema.Types.ObjectId, ref: "WorkItem", default: null, index: true },
   parentId: { type: mongoose.Schema.Types.ObjectId, ref: "WorkItem', default: null, index: true },
   title: { type: String, required: true, trim: true, maxlength: 160 },
   description: { type: String, trim: true, maxlength: 3000, default: "" },
