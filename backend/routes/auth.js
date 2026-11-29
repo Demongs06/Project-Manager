@@ -2,6 +2,7 @@ import { Router } from "express";
 import { randomBytes, createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import User from "../models/User.js";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
 
@@ -127,7 +128,21 @@ router.post("/admin/users", requireAuth, allowRoles("admin"), async (req, res, n
     if (await User.exists({ email })) return res.status(409).json({ message: "That email is already registered." });
     if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM)
       return res.status(503).json({ message: "Email delivery is not configured. Add BREVO_API_KEY and MAIL_FROM in Render before creating users." });
-    const user = await User.create({ name, email, role, managerId: req.user._id, active: true });
+    let managerId = null;
+    let leadId = null;
+    if (role === "lead") {
+      if (!mongoose.isValidObjectId(req.body.managerId)) return res.status(400).json({ message: "Select the manager this lead will report to." });
+      const manager = await User.findOne({ _id: req.body.managerId, role: "manager", active: true });
+      if (!manager) return res.status(400).json({ message: "Choose an active manager." });
+      managerId = manager._id;
+    } else if (role === "member") {
+      if (!mongoose.isValidObjectId(req.body.leadId)) return res.status(400).json({ message: "Select the team lead this member will report to." });
+      const lead = await User.findOne({ _id: req.body.leadId, role: "lead", active: true }).select("_id managerId");
+      if (!lead) return res.status(400).json({ message: "Choose an active team lead." });
+      leadId = lead._id;
+      managerId = lead.managerId;
+    }
+    const user = await User.create({ name, email, role, managerId, leadId, active: true });
     const token = randomBytes(32).toString("hex");
     user.passwordSetupTokenHash = hashToken(token);
     user.passwordSetupExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -135,34 +150,6 @@ router.post("/admin/users", requireAuth, allowRoles("admin"), async (req, res, n
     try { await sendPasswordLink(user, token); }
     catch (error) { await User.deleteOne({ _id: user._id }); throw error; }
     res.status(201).json({ user: publicUser(user), message: "User created and password setup email sent." });
-  } catch (error) {
-    if (error.code === 11000) return res.status(409).json({ message: "That email is already registered." });
-    next(error);
-  }
-});
-
-router.post("/team", requireAuth, allowRoles("manager", "lead"), async (req, res, next) => {
-  try {
-    const name = String(req.body.name || "").trim();
-    const email = String(req.body.email || "").trim().toLowerCase();
-    const password = String(req.body.password || "");
-    const role = req.body.role;
-    if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email) || password.length < 10 || !["lead", "member"].includes(role))
-      return res.status(400).json({ message: "Provide a valid name, email, 10+ character password and role." });
-    if (req.user.role === "lead" && role !== "member")
-      return res.status(403).json({ message: "Team leads can add members only." });
-    let leadId = req.user.role === "lead" ? req.user._id : null;
-    if (req.user.role === "manager" && role === "member") {
-      const lead = await User.findOne({ _id: req.body.leadId, role: "lead", managerId: req.user._id });
-      if (!lead) return res.status(400).json({ message: "Choose the team lead this member will report to." });
-      leadId = lead._id;
-    }
-    const user = await User.create({
-      name, email, passwordHash: await bcrypt.hash(password, 12), role,
-      managerId: req.user.role === "manager" ? req.user._id : req.user.managerId || req.user._id,
-      leadId
-    });
-    res.status(201).json({ user: publicUser(user) });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ message: "That email is already registered." });
     next(error);
