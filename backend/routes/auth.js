@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { randomBytes, createHash } from "node:crypto";
-import nodemailer from "nodemailer";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
@@ -15,18 +14,35 @@ const cookieOptions = {
 const publicUser = user => ({ id: user.id, name: user.name, email: user.email, role: user.role });
 const hashToken = value => createHash("sha256").update(value).digest("hex");
 async function sendPasswordLink(user, token) {
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS || !process.env.MAIL_FROM)
-    throw Object.assign(new Error("Email delivery is not configured. Add SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and MAIL_FROM in Render."), { status: 503 });
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587),
-    secure: Number(process.env.SMTP_PORT || 587) === 465,
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
-  });
+  if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM)
+    throw Object.assign(new Error("Email delivery is not configured. Add BREVO_API_KEY and MAIL_FROM in Render."), { status: 503 });
   const link = `${(process.env.CLIENT_URL || "").split(",")[0].trim()}/set-password?token=${encodeURIComponent(token)}`;
-  await transporter.sendMail({
-    from: process.env.MAIL_FROM, to: user.email, subject: "Set up your Project Manager account",
-    text: `Hello ${user.name},\n\nYour account is ready. Set your password using this secure link (valid for 24 hours):\n${link}\n\nIf you did not expect this email, you can ignore it.`
+  const text = `Hello ${user.name},
+
+Your account is ready. Set your password using this secure link (valid for 24 hours):
+${link}
+
+If you did not expect this email, you can ignore it.`;
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      "api-key": process.env.BREVO_API_KEY,
+      "accept": "application/json",
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({
+      sender: { name: "Project Manager", email: process.env.MAIL_FROM },
+      to: [{ email: user.email, name: user.name }],
+      subject: "Set up your Project Manager account",
+      textContent: text
+    }),
+    signal: AbortSignal.timeout(15000)
   });
+  if (!response.ok) {
+    const details = await response.text();
+    console.error("Brevo email API error:", response.status, details);
+    throw Object.assign(new Error("Email could not be sent. Check the Brevo API key and verified sender in Render/Brevo."), { status: 502 });
+  }
 }
 
 router.post("/register", async (req, res, next) => {
@@ -109,8 +125,8 @@ router.post("/admin/users", requireAuth, allowRoles("admin"), async (req, res, n
     if (name.length < 2 || name.length > 80 || !/^\S+@\S+\.\S+$/.test(email) || !["admin", "manager", "lead", "member"].includes(role))
       return res.status(400).json({ message: "Enter a valid name, email and role." });
     if (await User.exists({ email })) return res.status(409).json({ message: "That email is already registered." });
-    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS || !process.env.MAIL_FROM)
-      return res.status(503).json({ message: "Email delivery is not configured. Add SMTP settings in Render before creating users." });
+    if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM)
+      return res.status(503).json({ message: "Email delivery is not configured. Add BREVO_API_KEY and MAIL_FROM in Render before creating users." });
     const user = await User.create({ name, email, role, managerId: req.user._id, active: true });
     const token = randomBytes(32).toString("hex");
     user.passwordSetupTokenHash = hashToken(token);
