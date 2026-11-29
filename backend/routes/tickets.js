@@ -31,6 +31,7 @@ router.get("/", async (req, res) => {
   if (access.scope === "manager") filter.managerId = req.user._id;
   else if (access.scope === "lead") filter.leadId = req.user._id;
   else filter.$or = [{ employeeId: req.user._id }, { raisedBy: req.user._id }];
+  const progressTickets = await Ticket.find({ projectId }).select("_id workItemId status");
   const tickets = await Ticket.find(filter)
     .populate("raisedBy", "name role")
     .populate("employeeId", "name role")
@@ -38,7 +39,7 @@ router.get("/", async (req, res) => {
     .populate("resolvedBy", "name role")
     .populate("workItemId", "title type")
     .sort({ status: 1, createdAt: -1 });
-  res.json({ tickets });
+  res.json({ tickets, progressTickets });
 });
 
 router.post("/", async (req, res) => {
