@@ -109,12 +109,15 @@ router.post("/admin/users", requireAuth, allowRoles("admin"), async (req, res, n
     if (name.length < 2 || name.length > 80 || !/^\S+@\S+\.\S+$/.test(email) || !["admin", "manager", "lead", "member"].includes(role))
       return res.status(400).json({ message: "Enter a valid name, email and role." });
     if (await User.exists({ email })) return res.status(409).json({ message: "That email is already registered." });
+    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS || !process.env.MAIL_FROM)
+      return res.status(503).json({ message: "Email delivery is not configured. Add SMTP settings in Render before creating users." });
     const user = await User.create({ name, email, role, managerId: req.user._id, active: true });
     const token = randomBytes(32).toString("hex");
     user.passwordSetupTokenHash = hashToken(token);
     user.passwordSetupExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
     await user.save();
-    await sendPasswordLink(user, token);
+    try { await sendPasswordLink(user, token); }
+    catch (error) { await User.deleteOne({ _id: user._id }); throw error; }
     res.status(201).json({ user: publicUser(user), message: "User created and password setup email sent." });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ message: "That email is already registered." });
