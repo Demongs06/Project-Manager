@@ -63,7 +63,7 @@ router.get("/me", requireAuth, (req, res) => res.json({ user: publicUser(req.use
 router.post("/forgot-password", async (req, res, next) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
-    if (/^\\S+@\\S+\\.\\S+$/.test(email)) {
+    if (/^\S+@\S+\.\S+$/.test(email)) {
       const user = await User.findOne({ email, active: true });
       if (user) {
         const token = randomBytes(32).toString("hex");
@@ -106,7 +106,7 @@ router.post("/admin/users", requireAuth, allowRoles("admin"), async (req, res, n
     const name = String(req.body.name || "").trim();
     const email = String(req.body.email || "").trim().toLowerCase();
     const role = String(req.body.role || "");
-    if (name.length < 2 || name.length > 80 || !/^\\S+@\\S+\\.\\S+$/.test(email) || !["admin", "manager", "lead", "member"].includes(role))
+    if (name.length < 2 || name.length > 80 || !/^\S+@\S+\.\S+$/.test(email) || !["admin", "manager", "lead", "member"].includes(role))
       return res.status(400).json({ message: "Enter a valid name, email and role." });
     if (await User.exists({ email })) return res.status(409).json({ message: "That email is already registered." });
     const user = await User.create({ name, email, role, managerId: req.user._id, active: true });
