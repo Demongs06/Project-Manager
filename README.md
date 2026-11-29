@@ -45,10 +45,11 @@ Use unique temporary passwords of at least 10 characters when creating team acco
 - Team leads can raise tickets for their own work or work assigned to their direct reports.
 - Managers can raise tickets for work in their projects.
 - Ticket visibility follows the reporting chain: employee, responsible team lead, and manager.
-- Each open ticket subtracts 10 percentage points from the linked work item's effective completion. Each resolved ticket restores 10 points.
-- Effective progress is clamped between 0% and 100%. A parent item's progress is calculated from its children, then adjusted for tickets linked directly to that parent.
+- A ticket behaves like a subtask: an open ticket is 0% complete and a resolved ticket is 100% complete.
+- Each work item divides its 100% equally among its direct subtasks and linked tickets. Its progress is the average completion of those children; if it has none, its own completion value is used.
+- Parent and project progress roll up recursively, so adding a ticket changes the weight of existing subtasks and resolving it increases the roll-up naturally. Progress always remains between 0% and 100%.
 - Team leads and managers can resolve tickets. The project page uses authenticated Socket.IO rooms to refresh ticket lists and progress bars live for everyone currently viewing that project.
-- Leaf tasks have a base completion slider. The displayed percentage is the base completion minus open-ticket penalties.
+- Leaf tasks without subtasks or tickets have a base completion slider. When subtasks or tickets exist, their average determines the parent progress.
 
 ## Deployment
 
