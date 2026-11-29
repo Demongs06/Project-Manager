@@ -50,7 +50,7 @@ router.post("/login", async (req, res, next) => {
     if (user && process.env.ADMIN_EMAIL?.trim().toLowerCase() === email && !(await User.exists({ role: "admin" }))) {
       user.role = "admin"; await user.save();
     }
-    if (!user || !user.active || !(await bcrypt.compare(String(req.body.password || ""), user.passwordHash)))
+    if (!user || !user.active || !user.passwordHash || !(await bcrypt.compare(String(req.body.password || ""), user.passwordHash)))
       return res.status(401).json({ message: "Email or password is incorrect." });
     const token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: "7d" });
     res.cookie("pm_token", token, cookieOptions).json({ user: publicUser(user) });
