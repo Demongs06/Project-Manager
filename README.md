@@ -70,4 +70,4 @@ After deployment, set the Render `CLIENT_URL` to the exact Netlify origin. Redep
 
 ## Current scope
 
-This first implementation includes account setup, role-based team creation, projects, nested work items, status/priority/deadline fields, and hierarchical progress indicators. Email invitations, password reset, file attachments, comments, notifications, audit history, and calendar integrations are not included yet.
+This implementation includes account setup, role-based team creation, projects, nested work items, editable completion percentages, ticket escalation and resolution, live project updates, and hierarchical progress indicators. Email invitations, password reset, file attachments, comments, audit history, and calendar integrations are not included yet.
