@@ -86,6 +86,17 @@ router.patch("/:id", async (req, res) => {
   if (req.body.title !== undefined) item.title = String(req.body.title).trim();
   if (req.body.description !== undefined) item.description = String(req.body.description).trim();
   if (req.body.priority !== undefined && ["low", "medium", "high", "urgent"].includes(req.body.priority)) item.priority = req.body.priority;
+  if (req.body.status === "done") {
+    const hasIncompleteDescendants = async id => {
+      const children = await WorkItem.find({ parentId: id }).select("_id status");
+      for (const child of children) {
+        if (child.status !== "done" || await hasIncompleteDescendants(child._id)) return true;
+      }
+      return false;
+    };
+    if (await hasIncompleteDescendants(item._id))
+      return res.status(409).json({ message: "Complete all child tasks before completing this item." });
+  }
   if (req.body.status !== undefined && ["todo", "in-progress", "review", "done"].includes(req.body.status)) {
     item.status = req.body.status;
     item.completedAt = item.status === "done" ? new Date() : null;
