@@ -46,7 +46,7 @@ app.set("io", io);
 
 io.use(async (socket, next) => {
   try {
-    const match = socket.handshake.headers.cookie?.match(/(?:^|;\\s*)pm_token=([^;]+)/);
+    const match = socket.handshake.headers.cookie?.match(/(?:^|;\s*)pm_token=([^;]+)/);
     if (!match) return next(new Error("Authentication required."));
     const payload = jwt.verify(decodeURIComponent(match[1]), process.env.JWT_SECRET);
     const user = await User.findById(payload.sub);
