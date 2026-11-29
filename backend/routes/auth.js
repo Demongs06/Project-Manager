@@ -50,9 +50,16 @@ router.post("/team", requireAuth, allowRoles("manager", "lead"), async (req, res
       return res.status(400).json({ message: "Provide a valid name, email, 10+ character password and role." });
     if (req.user.role === "lead" && role !== "member")
       return res.status(403).json({ message: "Team leads can add members only." });
+    let leadId = req.user.role === "lead" ? req.user._id : null;
+    if (req.user.role === "manager" && role === "member") {
+      const lead = await User.findOne({ _id: req.body.leadId, role: "lead", managerId: req.user._id });
+      if (!lead) return res.status(400).json({ message: "Choose the team lead this member will report to." });
+      leadId = lead._id;
+    }
     const user = await User.create({
       name, email, passwordHash: await bcrypt.hash(password, 12), role,
-      managerId: req.user.role === "manager" ? req.user._id : req.user.managerId || req.user._id
+      managerId: req.user.role === "manager" ? req.user._id : req.user.managerId || req.user._id,
+      leadId
     });
     res.status(201).json({ user: publicUser(user) });
   } catch (error) {
@@ -65,7 +72,7 @@ router.get("/team", requireAuth, async (req, res) => {
   const filter = req.user.role === "manager"
     ? { $or: [{ _id: req.user._id }, { managerId: req.user._id }] }
     : req.user.role === "lead"
-      ? { $or: [{ _id: req.user._id }, { managerId: req.user.managerId || req.user._id }] }
+      ? { $or: [{ _id: req.user._id }, { leadId: req.user._id }] }
       : { _id: req.user._id };
   const users = await User.find(filter).select("name email role managerId").sort({ name: 1 });
   res.json({ users });
