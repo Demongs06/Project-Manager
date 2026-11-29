@@ -58,7 +58,7 @@ router.post("/", async (req, res) => {
     return res.status(403).json({ message: "Members can create subtasks for themselves only." });
   }
 
-  if (!parent && assignee.role === "lead" && !access.project.teamLeadIds.some(id => String(id) === String(assignee._id))) {
+  if (req.user.role === "manager" && assignee.role === "lead" && !access.project.teamLeadIds.some(id => String(id) === String(assignee._id))) {
     access.project.teamLeadIds.push(assignee._id);
     await access.project.save();
   }
