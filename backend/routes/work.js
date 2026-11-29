@@ -1,0 +1,110 @@
+import { Router } from "express";
+import mongoose from "mongoose";
+import WorkItem from "../models/WorkItem.js";
+import Project from "../models/Project.js";
+import User from "../models/User.js";
+import { requireAuth } from "../middleware/auth.js";
+
+const router = Router();
+router.use(requireAuth);
+
+async function getProjectAccess(projectId, user) {
+  const project = await Project.findById(projectId);
+  if (!project) return { error: 404, message: "Project not found." };
+  if (user.role === "manager" && String(project.managerId) === String(user._id)) return { project, scope: "manager" };
+  if (user.role === "lead" && project.teamLeadIds.some(id => String(id) === String(user._id))) return { project, scope: "lead" };
+  const assigned = await WorkItem.exists({ projectId, assigneeId: user._id });
+  if (user.role === "member" && assigned) return { project, scope: "member" };
+  return { error: 403, message: "You do not have access to this project." };
+}
+
+router.post("/", async (req, res) => {
+  const { projectId, parentId, title, description, assigneeId, dueDate, priority } = req.body;
+  if (!mongoose.isValidObjectId(projectId) || !String(title || "").trim())
+    return res.status(400).json({ message: "Project and task title are required." });
+  const access = await getProjectAccess(projectId, req.user);
+  if (access.error) return res.status(access.error).json({ message: access.message });
+
+  let parent = null;
+  let type = "milestone";
+  if (parentId) {
+    if (!mongoose.isValidObjectId(parentId)) return res.status(400).json({ message: "Invalid parent task." });
+    parent = await WorkItem.findOne({ _id: parentId, projectId });
+    if (!parent) return res.status(404).json({ message: "Parent task not found." });
+    if (parent.status === "done") return res.status(409).json({ message: "Reopen the parent before adding child work." });
+    type = parent.type === "milestone" ? "task" : "subtask";
+    if (req.user.role === "manager" && access.scope === "manager") {
+      // Managers may delegate directly to a lead or create work beneath their own project work.
+    } else if (req.user.role === "lead" && access.scope === "lead") {
+      if (String(parent.assigneeId) !== String(req.user._id))
+        return res.status(403).json({ message: "A lead can only break down work assigned to them." });
+    } else if (req.user.role === "member" && access.scope === "member") {
+      if (String(parent.assigneeId) !== String(req.user._id))
+        return res.status(403).json({ message: "You can only create subtasks under work assigned to you." });
+    }
+  } else if (req.user.role !== "manager") {
+    return res.status(403).json({ message: "Only managers can create top-level project work." });
+  }
+
+  const assignee = await User.findOne({ _id: assigneeId, active: true });
+  if (!assignee) return res.status(400).json({ message: "Choose an active team member." });
+  if (req.user.role === "manager") {
+    if (assignee.role !== "lead" || String(assignee.managerId) !== String(req.user._id))
+      return res.status(403).json({ message: "Managers assign project work to their team leads." });
+  } else if (req.user.role === "lead") {
+    if (assignee.role !== "member" || String(assignee.managerId) !== String(req.user.managerId || req.user._id))
+      return res.status(403).json({ message: "Team leads can assign work only to their team members." });
+  } else if (String(assignee._id) !== String(req.user._id)) {
+    return res.status(403).json({ message: "Members can create subtasks for themselves only." });
+  }
+
+  const item = await WorkItem.create({
+    projectId, parentId: parent?._id || null, title: String(title).trim(),
+    description: String(description || "").trim(), type,
+    assigneeId: assignee._id, assignedBy: req.user._id, createdBy: req.user._id,
+    dueDate: dueDate || undefined, priority: ["low", "medium", "high", "urgent"].includes(priority) ? priority : "medium"
+  });
+  res.status(201).json({ item });
+});
+
+router.patch("/:id", async (req, res) => {
+  const item = await WorkItem.findById(req.params.id);
+  if (!item) return res.status(404).json({ message: "Task not found." });
+  const access = await getProjectAccess(item.projectId, req.user);
+  if (access.error) return res.status(access.error).json({ message: access.message });
+  const isAssignee = String(item.assigneeId) === String(req.user._id);
+  const isManager = access.scope === "manager";
+  const isLead = access.scope === "lead" && isAssignee;
+  if (!isManager && !isLead && !isAssignee)
+    return res.status(403).json({ message: "You cannot edit this task." });
+
+  if (req.body.title !== undefined) item.title = String(req.body.title).trim();
+  if (req.body.description !== undefined) item.description = String(req.body.description).trim();
+  if (req.body.priority !== undefined && ["low", "medium", "high", "urgent"].includes(req.body.priority)) item.priority = req.body.priority;
+  if (req.body.status !== undefined && ["todo", "in-progress", "review", "done"].includes(req.body.status)) {
+    item.status = req.body.status;
+    item.completedAt = item.status === "done" ? new Date() : null;
+  }
+  if (req.body.dueDate !== undefined) item.dueDate = req.body.dueDate || null;
+  await item.save();
+  res.json({ item });
+});
+
+router.delete("/:id", async (req, res) => {
+  const item = await WorkItem.findById(req.params.id);
+  if (!item) return res.status(404).json({ message: "Task not found." });
+  const access = await getProjectAccess(item.projectId, req.user);
+  if (access.error) return res.status(access.error).json({ message: access.message });
+  if (access.scope !== "manager" && !(access.scope === "lead" && String(item.assigneeId) === String(req.user._id)))
+    return res.status(403).json({ message: "Only the manager or responsible lead can remove this work." });
+  const descendants = async id => {
+    const children = await WorkItem.find({ parentId: id }).select("_id");
+    for (const child of children) await descendants(child._id);
+    await WorkItem.deleteMany({ parentId: id });
+  };
+  await descendants(item._id);
+  await item.deleteOne();
+  res.json({ success: true });
+});
+
+export default router;
