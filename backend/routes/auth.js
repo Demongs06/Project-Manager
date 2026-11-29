@@ -97,7 +97,7 @@ router.post("/set-password", async (req, res, next) => {
 });
 
 router.get("/admin/users", requireAuth, allowRoles("admin"), async (_req, res) => {
-  const users = await User.find({}).select("name email role active passwordHash").sort({ createdAt: -1 });
+  const users = await User.find({}).select("+passwordHash name email role active").sort({ createdAt: -1 });
   res.json({ users: users.map(user => ({ ...publicUser(user), active: user.active, passwordSet: Boolean(user.passwordHash) })) });
 });
 
