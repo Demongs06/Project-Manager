@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { randomBytes, createHash } from "node:crypto";
+import nodemailer from "nodemailer";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
@@ -11,6 +13,21 @@ const cookieOptions = {
   maxAge: 7 * 24 * 60 * 60 * 1000
 };
 const publicUser = user => ({ id: user.id, name: user.name, email: user.email, role: user.role });
+const hashToken = value => createHash("sha256").update(value).digest("hex");
+async function sendPasswordLink(user, token) {
+  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS || !process.env.MAIL_FROM)
+    throw Object.assign(new Error("Email delivery is not configured. Add SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and MAIL_FROM in Render."), { status: 503 });
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587),
+    secure: Number(process.env.SMTP_PORT || 587) === 465,
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+  });
+  const link = `${(process.env.CLIENT_URL || "").split(",")[0].trim()}/set-password?token=${encodeURIComponent(token)}`;
+  await transporter.sendMail({
+    from: process.env.MAIL_FROM, to: user.email, subject: "Set up your Project Manager account",
+    text: `Hello ${user.name},\n\nYour account is ready. Set your password using this secure link (valid for 24 hours):\n${link}\n\nIf you did not expect this email, you can ignore it.`
+  });
+}
 
 router.post("/register", async (req, res, next) => {
   try {
@@ -19,8 +36,8 @@ router.post("/register", async (req, res, next) => {
     const password = String(req.body.password || "");
     if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email) || password.length < 10)
       return res.status(400).json({ message: "Enter a valid name, email and password (10+ characters)." });
-    if (await User.exists({})) return res.status(403).json({ message: "Registration is closed. Ask your manager for an invitation." });
-    const user = await User.create({ name, email, passwordHash: await bcrypt.hash(password, 12), role: "manager" });
+    if (await User.exists({})) return res.status(403).json({ message: "Registration is closed. Ask your workspace admin for an invitation." });
+    const user = await User.create({ name, email, passwordHash: await bcrypt.hash(password, 12), role: "admin" });
     const token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: "7d" });
     res.cookie("pm_token", token, cookieOptions).status(201).json({ user: publicUser(user) });
   } catch (error) { next(error); }
@@ -29,7 +46,10 @@ router.post("/register", async (req, res, next) => {
 router.post("/login", async (req, res, next) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
-    const user = await User.findOne({ email }).select("+passwordHash");
+    let user = await User.findOne({ email }).select("+passwordHash");
+    if (user && process.env.ADMIN_EMAIL?.trim().toLowerCase() === email && !(await User.exists({ role: "admin" }))) {
+      user.role = "admin"; await user.save();
+    }
     if (!user || !user.active || !(await bcrypt.compare(String(req.body.password || ""), user.passwordHash)))
       return res.status(401).json({ message: "Email or password is incorrect." });
     const token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: "7d" });
@@ -39,6 +59,68 @@ router.post("/login", async (req, res, next) => {
 
 router.post("/logout", (_req, res) => res.clearCookie("pm_token", { httpOnly: true, sameSite: process.env.NODE_ENV === "production" ? "none" : "lax", secure: process.env.NODE_ENV === "production" }).json({ success: true }));
 router.get("/me", requireAuth, (req, res) => res.json({ user: publicUser(req.user) }));
+
+router.post("/forgot-password", async (req, res, next) => {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    if (/^\\S+@\\S+\\.\\S+$/.test(email)) {
+      const user = await User.findOne({ email, active: true });
+      if (user) {
+        const token = randomBytes(32).toString("hex");
+        user.passwordSetupTokenHash = hashToken(token);
+        user.passwordSetupExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        await user.save();
+        await sendPasswordLink(user, token);
+      }
+    }
+    res.json({ message: "If this email belongs to an active account, a password setup link has been sent." });
+  } catch (error) { next(error); }
+});
+
+router.post("/set-password", async (req, res, next) => {
+  try {
+    const token = String(req.body.token || "");
+    const password = String(req.body.password || "");
+    if (token.length !== 64 || password.length < 10)
+      return res.status(400).json({ message: "Use a valid setup link and a password of at least 10 characters." });
+    const user = await User.findOne({
+      passwordSetupTokenHash: hashToken(token), passwordSetupExpires: { $gt: new Date() }, active: true
+    });
+    if (!user) return res.status(400).json({ message: "This password setup link is invalid or expired. Request a new one." });
+    user.passwordHash = await bcrypt.hash(password, 12);
+    user.passwordSetupTokenHash = undefined;
+    user.passwordSetupExpires = undefined;
+    await user.save();
+    const session = jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: "7d" });
+    res.cookie("pm_token", session, cookieOptions).json({ user: publicUser(user) });
+  } catch (error) { next(error); }
+});
+
+router.get("/admin/users", requireAuth, allowRoles("admin"), async (_req, res) => {
+  const users = await User.find({}).select("name email role active passwordHash").sort({ createdAt: -1 });
+  res.json({ users: users.map(user => ({ ...publicUser(user), active: user.active, passwordSet: Boolean(user.passwordHash) })) });
+});
+
+router.post("/admin/users", requireAuth, allowRoles("admin"), async (req, res, next) => {
+  try {
+    const name = String(req.body.name || "").trim();
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const role = String(req.body.role || "");
+    if (name.length < 2 || name.length > 80 || !/^\\S+@\\S+\\.\\S+$/.test(email) || !["admin", "manager", "lead", "member"].includes(role))
+      return res.status(400).json({ message: "Enter a valid name, email and role." });
+    if (await User.exists({ email })) return res.status(409).json({ message: "That email is already registered." });
+    const user = await User.create({ name, email, role, managerId: req.user._id, active: true });
+    const token = randomBytes(32).toString("hex");
+    user.passwordSetupTokenHash = hashToken(token);
+    user.passwordSetupExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await user.save();
+    await sendPasswordLink(user, token);
+    res.status(201).json({ user: publicUser(user), message: "User created and password setup email sent." });
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ message: "That email is already registered." });
+    next(error);
+  }
+});
 
 router.post("/team", requireAuth, allowRoles("manager", "lead"), async (req, res, next) => {
   try {
