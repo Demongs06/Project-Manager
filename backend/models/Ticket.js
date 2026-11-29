@@ -1,0 +1,18 @@
+import mongoose from "mongoose";
+
+const ticketSchema = new mongoose.Schema({
+  projectId: { type: mongoose.Schema.Types.ObjectId, ref: "Project", required: true, index: true },
+  workItemId: { type: mongoose.Schema.Types.ObjectId, ref: "WorkItem", required: true, index: true },
+  title: { type: String, required: true, trim: true, maxlength: 140 },
+  description: { type: String, required: true, trim: true, maxlength: 3000 },
+  raisedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  employeeId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  leadId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+  managerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+  status: { type: String, enum: ["open", "resolved"], default: "open", index: true },
+  resolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+  resolvedAt: { type: Date, default: null }
+}, { timestamps: true });
+
+ticketSchema.index({ workItemId: 1, status: 1 });
+export default mongoose.model("Ticket", ticketSchema);
