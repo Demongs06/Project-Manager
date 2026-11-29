@@ -7,3 +7,5 @@
 @media(max-width:620px){.heading-actions{justify-content:flex-end}.ticket-list{padding:4px 14px}.ticket-top{align-items:flex-start}.ticket-meta{display:grid;gap:5px}.progress-input{width:85%}}
 
 .account-state{font-size:10px;border-radius:20px;padding:5px 8px;white-space:nowrap}.account-state.active{background:#e7f7ed;color:#28814e}.account-state.pending{background:#fff4df;color:#a66b19}
+
+.role-pill.admin{background:#f0e9ff;color:#7650b8}
