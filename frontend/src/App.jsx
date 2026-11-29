@@ -73,6 +73,7 @@ export default function App() {
  useEffect(()=>{api("/auth/me").then(d=>setUser(d.user)).catch(()=>{}).finally(()=>setChecking(false));},[]);
  const logout=async()=>{await api("/auth/logout",{method:"POST"});setUser(null);navigate("/");};
  if(checking)return <div className="loading">Loading workspace…</div>;
- if(!user&&window.location.pathname==="/set-password")return <SetPassword onLogin={setUser}/>;\n if(!user)return <Login onLogin={setUser}/>;
+ if(!user&&window.location.pathname==="/set-password")return <SetPassword onLogin={setUser}/>;
+ if(!user)return <Login onLogin={setUser}/>;
  return <Shell user={user} onLogout={logout}><Routes><Route path="/" element={<Dashboard user={user}/>}/><Route path="/projects/:id" element={<ProjectDetail user={user}/>}/><Route path="/team" element={<Team user={user}/>}/><Route path="/admin/users" element={user.role==="admin"?<AdminUsers/>:<Navigate to="/" replace/>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes></Shell>;
 }
