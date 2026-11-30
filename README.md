@@ -37,7 +37,7 @@ The API enforces the reporting hierarchy; the UI is not the security boundary. A
 5. The lead opens the assigned milestone, creates child tasks and assigns them to their own members.
 6. Members create subtasks beneath work assigned to them and update statuses as they work.
 
-Use unique temporary passwords of at least 10 characters when creating team accounts and share them securely.
+Each invited user receives a time-limited password setup link by email and chooses their own password.
 
 ## Tickets and live progress
 
@@ -48,7 +48,7 @@ Use unique temporary passwords of at least 10 characters when creating team acco
 - A ticket behaves like a subtask: an open ticket is 0% complete and a resolved ticket is 100% complete.
 - Each work item divides its 100% equally among its direct subtasks and linked tickets. Its progress is the average completion of those children; if it has none, its own completion value is used.
 - Parent and project progress roll up recursively, so adding a ticket changes the weight of existing subtasks and resolving it increases the roll-up naturally. Progress always remains between 0% and 100%.
-- Team leads and managers can resolve tickets. The project page uses authenticated Socket.IO rooms to refresh ticket lists and progress bars live for everyone currently viewing that project.
+- Team leads and managers can resolve tickets. The project detail and standalone tickets pages use authenticated Socket.IO rooms to refresh progress and ticket lists live for everyone currently viewing accessible projects.
 - Leaf tasks without subtasks or tickets have a base completion slider. When subtasks or tickets exist, their average determines the parent progress.
 
 ## Deployment
