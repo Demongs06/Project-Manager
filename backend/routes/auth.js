@@ -63,6 +63,7 @@ router.post("/register", async (req, res, next) => {
 router.post("/login", async (req, res, next) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
+    if (email.length > 254) return res.status(401).json({ message: "Email or password is incorrect." });
     let user = await User.findOne({ email }).select("+passwordHash");
     if (user && process.env.ADMIN_EMAIL?.trim().toLowerCase() === email && !(await User.exists({ role: "admin" }))) {
       user.role = "admin"; await user.save();
