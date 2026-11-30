@@ -29,15 +29,15 @@ router.get("/", async (req, res) => {
   if (access.error) return res.status(access.error).json({ message: access.message });
   const filter = { projectId };
   if (access.scope === "manager") filter.managerId = req.user._id;
-  else if (access.scope === "lead") filter.leadId = req.user._id;
-  else filter.$or = [{ employeeId: req.user._id }, { raisedBy: req.user._id }];
-  const progressTickets = await Ticket.find({ projectId }).select("_id workItemId status");
+  else if (access.scope === "lead") filter = { projectId };
+  else filter.$or = [{ employeeId: req.user._id }, { raisedBy: req.user._id }, { workItemIds: { $in: await WorkItem.find({ projectId, assigneeId: req.user._id }).distinct("_id") } }];
+  const progressTickets = [];
   const tickets = await Ticket.find(filter)
     .populate("raisedBy", "name role")
     .populate("employeeId", "name role")
     .populate("leadId", "name role")
     .populate("resolvedBy", "name role")
-    .populate("workItemId", "title type")
+    .populate("workItemId", "title type").populate("workItemIds", "title type")
     .sort({ status: 1, createdAt: -1 });
   res.json({ tickets, progressTickets });
 });
@@ -46,39 +46,66 @@ router.post("/", async (req, res) => {
   const { projectId, workItemId } = req.body;
   const title = String(req.body.title || "").trim();
   const description = String(req.body.description || "").trim();
-  if (!mongoose.isValidObjectId(projectId) || !mongoose.isValidObjectId(workItemId) || title.length < 4 || description.length < 8)
-    return res.status(400).json({ message: "Choose a task and enter a clear title and description." });
-
+  if (!mongoose.isValidObjectId(projectId) || title.length < 4 || description.length < 8)
+    return res.status(400).json({ message: "Choose a project and enter a clear title and description." });
   const access = await projectAccess(projectId, req.user);
   if (access.error) return res.status(access.error).json({ message: access.message });
+
+  if (access.scope === "manager") {
+    const ticket = await Ticket.create({ projectId, title, description, raisedBy: req.user._id, managerId: req.user._id });
+    publish(req, projectId);
+    const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role");
+    return res.status(201).json({ ticket: populated });
+  }
+  if (!mongoose.isValidObjectId(workItemId))
+    return res.status(400).json({ message: "Select the related task." });
   const item = await WorkItem.findOne({ _id: workItemId, projectId });
   if (!item) return res.status(404).json({ message: "Task not found in this project." });
   const assignee = await User.findById(item.assigneeId);
   if (!assignee || !assignee.active) return res.status(400).json({ message: "Task assignee is unavailable." });
-
   if (access.scope === "member" && String(item.assigneeId) !== String(req.user._id))
     return res.status(403).json({ message: "You can raise tickets only for work assigned to you." });
   if (access.scope === "lead" && String(item.assigneeId) !== String(req.user._id) &&
       !(assignee.role === "member" && String(assignee.leadId) === String(req.user._id)))
     return res.status(403).json({ message: "You can raise tickets only for your own work or your team's work." });
-
   const leadId = assignee.role === "lead" ? assignee._id : assignee.leadId;
   const managerId = assignee.role === "manager" ? assignee._id : assignee.managerId;
   if (!leadId || !managerId) return res.status(409).json({ message: "The task assignee has no complete reporting chain." });
-
-  const ticket = await Ticket.create({
-    projectId, workItemId, title, description,
-    raisedBy: req.user._id, employeeId: assignee._id, leadId, managerId
-  });
-  item.status = "review";
-  item.progress = 0;
-  item.completedAt = null;
-  await item.save();
-  const populated = await Ticket.findById(ticket._id)
-    .populate("raisedBy", "name role").populate("employeeId", "name role")
-    .populate("leadId", "name role").populate("workItemId", "title type");
+  const ticket = await Ticket.create({ projectId, workItemId, workItemIds: [workItemId], title, description, raisedBy: req.user._id, employeeId: assignee._id, leadId, managerId });
+  item.status = "review"; item.progress = 0; item.completedAt = null; await item.save();
   publish(req, projectId);
+  const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role").populate("employeeId", "name role")
+    .populate("leadId", "name role").populate("workItemId", "title type").populate("workItemIds", "title type");
   res.status(201).json({ ticket: populated });
+});
+
+router.patch("/:id/assign", async (req, res) => {
+  const ticket = await Ticket.findById(req.params.id);
+  if (!ticket) return res.status(404).json({ message: "Ticket not found." });
+  if (req.user.role !== "lead") return res.status(403).json({ message: "Only team leads can assign tickets." });
+  const project = await Project.findById(ticket.projectId);
+  if (!project || !project.teamLeadIds.some(id => String(id) === String(req.user._id)))
+    return res.status(403).json({ message: "You are not a lead on this project." });
+  if (ticket.status !== "open") return res.status(409).json({ message: "Only open tickets can be assigned." });
+  const ids = Array.isArray(req.body.workItemIds) ? [...new Set(req.body.workItemIds.map(String))] : [];
+  if (!ids.length || ids.length > 50 || ids.some(id => !mongoose.isValidObjectId(id)))
+    return res.status(400).json({ message: "Select one or more subtasks." });
+  const items = await WorkItem.find({ _id: { $in: ids }, projectId: ticket.projectId, type: "subtask" }).populate("assigneeId", "role leadId");
+  if (items.length !== ids.length || items.some(item => {
+    const assignee = item.assigneeId;
+    return !assignee || (String(assignee._id) !== String(req.user._id) &&
+      !(assignee.role === "member" && String(assignee.leadId) === String(req.user._id)));
+  })) return res.status(403).json({ message: "Choose only subtasks assigned to you or your team members." });
+  ticket.workItemIds = items.map(item => item._id);
+  ticket.workItemId = items[0]._id;
+  ticket.leadId = req.user._id;
+  ticket.employeeId = items[0].assigneeId._id;
+  await ticket.save();
+  for (const item of items) { item.status = "review"; item.progress = 0; item.completedAt = null; await item.save(); }
+  publish(req, ticket.projectId);
+  const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role").populate("employeeId", "name role")
+    .populate("leadId", "name role").populate("workItemId", "title type").populate("workItemIds", "title type");
+  res.json({ ticket: populated });
 });
 
 router.patch("/:id/resolve", async (req, res) => {
@@ -88,25 +115,18 @@ router.patch("/:id/resolve", async (req, res) => {
     req.user.role === "lead" && String(ticket.leadId) === String(req.user._id);
   if (!canResolve) return res.status(403).json({ message: "Only the responsible team lead or manager can resolve this ticket." });
   if (ticket.status === "resolved") return res.json({ ticket, unchanged: true });
-  ticket.status = "resolved";
-  ticket.resolvedBy = req.user._id;
-  ticket.resolvedAt = new Date();
-  await ticket.save();
-  const otherOpenTicket = await Ticket.exists({ workItemId: ticket.workItemId, _id: { $ne: ticket._id }, status: "open" });
-  if (!otherOpenTicket) {
-    const item = await WorkItem.findById(ticket.workItemId);
-    if (item && item.status === "review") {
-      item.status = "in-progress";
-      item.completedAt = null;
-      await item.save();
+  ticket.status = "resolved"; ticket.resolvedBy = req.user._id; ticket.resolvedAt = new Date(); await ticket.save();
+  const linkedIds = ticket.workItemIds?.length ? ticket.workItemIds : (ticket.workItemId ? [ticket.workItemId] : []);
+  for (const id of linkedIds) {
+    const otherOpen = await Ticket.exists({ _id: { $ne: ticket._id }, status: "open", $or: [{ workItemId: id }, { workItemIds: id }] });
+    if (!otherOpen) {
+      const item = await WorkItem.findById(id);
+      if (item && item.status === "review") { item.status = "in-progress"; item.completedAt = null; await item.save(); }
     }
   }
   publish(req, ticket.projectId);
-  const populated = await Ticket.findById(ticket._id)
-    .populate("raisedBy", "name role").populate("employeeId", "name role")
-    .populate("leadId", "name role").populate("resolvedBy", "name role")
-    .populate("workItemId", "title type");
+  const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role").populate("employeeId", "name role")
+    .populate("leadId", "name role").populate("resolvedBy", "name role").populate("workItemId", "title type").populate("workItemIds", "title type");
   res.json({ ticket: populated });
 });
-
 export default router;
