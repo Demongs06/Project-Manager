@@ -23,7 +23,7 @@ async function visibleProject(projectId, user) {
 
 router.get("/", async (req, res) => {
   let filter = req.user.role === "manager" ? { managerId: req.user._id }
-    : req.user.role === "lead" ? { teamLeadIds: req.user._id } : {};
+    : req.user.role === "lead" ? { teamLeadIds: req.user._id } : { _id: { $exists: false } };
   const contactFields = req.user.role === "member" ? "name role" : "name email role";
   let projects = await Project.find(filter).populate("managerId", contactFields).populate("teamLeadIds", contactFields).sort({ updatedAt: -1 });
   if (req.user.role === "member") {
