@@ -30,8 +30,8 @@ The API enforces the reporting hierarchy; the UI is not the security boundary. A
 
 ## Team setup
 
-1. The manager creates a project.
-2. The admin creates manager accounts and assigns each team lead to a manager from **Admin**.
+1. The admin creates manager accounts from **Admin**.
+2. The admin creates team lead accounts and assigns each lead to a manager.
 3. The admin creates member accounts and assigns each member to a team lead.
 4. A manager creates a project and assigns the first milestone to a lead. That lead is automatically granted access to the project.
 5. The lead opens the assigned milestone, creates child tasks and assigns them to their own members.
@@ -76,7 +76,7 @@ After deployment, set the Render `CLIENT_URL` to the exact Netlify origin. Redep
 
 - Passwords are stored as bcrypt hashes.
 - Session cookies are HTTP-only and secure in production.
-- Only the first account can self-register as manager; later accounts are created by managers or team leads.
+- Only the first account can self-register as admin using `ADMIN_EMAIL`; later accounts are created by an admin.
 - Managers delegate project work to their own leads.
 - Leads can assign tasks only to members who report to them.
 - Members can create subtasks only beneath work assigned to them.
