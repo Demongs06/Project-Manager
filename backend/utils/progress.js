@@ -88,7 +88,7 @@ export function calculateProgress(items, tickets) {
 
 export async function syncProjectProgress(projectId) {
   const [items, tickets] = await Promise.all([
-    WorkItem.find({ projectId }).select("_id parentId status progress completedAt type"),
+    WorkItem.find({ projectId }).select("_id parentId status progress completedAt"),
     Ticket.find({ projectId }).select("workItemId workItemIds status")
   ]);
 
