@@ -185,3 +185,19 @@ body{background:#f5f5f7}
 .auth-card{border-radius:14px;box-shadow:0 15px 50px #24203d12}
 @media(max-width:950px){.kanban-board{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.sidebar{background:#fff}.topbar{height:55px;padding:0 16px}.page{padding:22px 14px}.page-heading h1{font-size:25px}.kanban-board{grid-template-columns:minmax(0,1fr);gap:12px}.kanban-column{padding:12px}.work-panel{padding:0}.work-panel>.section-heading{padding:0 2px}.kanban-task-card .work-item.depth-1,.kanban-task-card .work-item.depth-2,.kanban-task-card .work-item.depth-3{margin-left:5px}}
+
+
+/* Stack status groups vertically; lay sibling subtasks out horizontally. */
+.kanban-board{grid-template-columns:minmax(0,1fr);gap:16px}
+.kanban-column{width:100%}
+.kanban-column-content{grid-template-columns:minmax(0,1fr)}
+.subtask-row{display:flex;align-items:stretch;gap:12px;overflow-x:auto;padding:12px 2px 5px;max-width:100%;scrollbar-width:thin}
+.subtask-row>.work-item{flex:0 0 245px;min-width:0;margin:0!important;padding:11px!important;border:1px solid #eae8f1!important;border-radius:9px;background:#fff}
+.subtask-row>.work-item>.work-main{min-width:0}
+.subtask-row>.work-item>select{width:100%;margin-top:10px}
+.subtask-row .subtask-row{padding:10px 0 0;flex-direction:column;overflow:visible}
+.subtask-row .subtask-row>.work-item{flex-basis:auto;width:100%}
+@media(max-width:650px){
+ .kanban-board{grid-template-columns:minmax(0,1fr)}
+ .subtask-row>.work-item{flex-basis:220px}
+}
