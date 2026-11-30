@@ -4,6 +4,7 @@ import Ticket from "../models/Ticket.js";
 import WorkItem from "../models/WorkItem.js";
 import Project from "../models/Project.js";
 import User from "../models/User.js";
+import { syncProjectProgress } from "../utils/progress.js";
 import { requireAuth } from "../middleware/auth.js";
 
 const router = Router();
@@ -18,29 +19,6 @@ async function projectAccess(projectId, user) {
   return { error: 403, message: "You do not have access to this project." };
 }
 
-async function syncProjectStatus(projectId) {
-  const items = await WorkItem.find({ projectId }).select("_id parentId status progress ticketReview");
-  if (!items.length) {
-    await Project.updateOne({ _id: projectId }, { $set: { status: "planning" } });
-    return;
-  }
-  const children = new Map();
-  for (const item of items) {
-    const key = String(item.parentId || "");
-    if (!children.has(key)) children.set(key, []);
-    children.get(key).push(item);
-  }
-  const progressOf = item => {
-    const descendants = children.get(String(item._id)) || [];
-    if (descendants.length) return descendants.reduce((sum, child) => sum + progressOf(child), 0) / descendants.length;
-    if (item.ticketReview && item.progress === 100) return 100;
-    return item.status === "done" ? 100 : Math.max(0, Math.min(100, Number(item.progress) || 0));
-  };
-  const roots = children.get("") || [];
-  const progress = roots.length ? roots.reduce((sum, item) => sum + progressOf(item), 0) / roots.length : 0;
-  await Project.updateOne({ _id: projectId }, { $set: { status: progress >= 100 ? "completed" : "active" } });
-}
-
 function publish(req, projectId) {
   req.app.get("io").to(`project:${projectId}`).emit("project:changed", { projectId: String(projectId) });
 }
@@ -52,8 +30,19 @@ router.get("/", async (req, res) => {
   if (access.error) return res.status(access.error).json({ message: access.message });
   const filter = { projectId };
   if (access.scope === "manager") filter.managerId = req.user._id;
-  else if (access.scope === "member") filter.$or = [{ employeeId: req.user._id }, { raisedBy: req.user._id }, { workItemIds: { $in: await WorkItem.find({ projectId, assigneeId: req.user._id }).distinct("_id") } }];
-  const progressTickets = [];
+  else if (access.scope === "lead") filter.$or = [
+    { leadId: req.user._id },
+    { leadId: null, managerId: access.project.managerId }
+  ];
+  else if (access.scope === "member") {
+    const assignedIds = await WorkItem.find({ projectId, assigneeId: req.user._id }).distinct("_id");
+    filter.$or = [
+      { employeeId: req.user._id },
+      { raisedBy: req.user._id },
+      { workItemIds: { $in: assignedIds } },
+      { workItemId: { $in: assignedIds } }
+    ];
+  }
   const tickets = await Ticket.find(filter)
     .populate("raisedBy", "name role")
     .populate("employeeId", "name role")
@@ -61,7 +50,7 @@ router.get("/", async (req, res) => {
     .populate("resolvedBy", "name role")
     .populate("workItemId", "title type").populate("workItemIds", "title type")
     .sort({ status: 1, createdAt: -1 });
-  res.json({ tickets, progressTickets });
+  res.json({ tickets });
 });
 
 router.post("/", async (req, res) => {
@@ -96,7 +85,7 @@ router.post("/", async (req, res) => {
   if (!leadId || !managerId) return res.status(409).json({ message: "The task assignee has no complete reporting chain." });
   const ticket = await Ticket.create({ projectId, workItemId, workItemIds: [workItemId], title, description, priority, raisedBy: req.user._id, employeeId: assignee._id, leadId, managerId });
   item.status = "review"; item.progress = 0; item.completedAt = null; await item.save();
-  await syncProjectStatus(projectId);
+  await syncProjectProgress(projectId);
   publish(req, projectId);
   const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role").populate("employeeId", "name role")
     .populate("leadId", "name role").populate("workItemId", "title type").populate("workItemIds", "title type");
@@ -121,15 +110,12 @@ router.patch("/:id/assign", async (req, res) => {
     return !assignee || (String(assignee._id) !== String(req.user._id) &&
       !(assignee.role === "member" && String(assignee.leadId) === String(req.user._id)));
   })) return res.status(403).json({ message: "Choose only subtasks assigned to you or your team members." });
-  const raisedBy = await User.findById(ticket.raisedBy).select("role");
-  const preserveProgress = raisedBy?.role === "manager";
   ticket.workItemIds = items.map(item => item._id);
   ticket.workItemId = items[0]._id;
   ticket.leadId = req.user._id;
   ticket.employeeId = items[0].assigneeId._id;
   await ticket.save();
-  for (const item of items) { item.status = "review"; item.ticketReview = preserveProgress; if (!preserveProgress) item.progress = 0; item.completedAt = null; await item.save(); }
-  await syncProjectStatus(ticket.projectId);
+  await syncProjectProgress(ticket.projectId);
   publish(req, ticket.projectId);
   const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role").populate("employeeId", "name role")
     .populate("leadId", "name role").populate("workItemId", "title type").populate("workItemIds", "title type");
@@ -145,15 +131,7 @@ router.patch("/:id/resolve", async (req, res) => {
   if (!canResolve) return res.status(403).json({ message: "Only the responsible team lead or manager can resolve this ticket." });
   if (ticket.status === "resolved") return res.json({ ticket, unchanged: true });
   ticket.status = "resolved"; ticket.resolvedBy = req.user._id; ticket.resolvedAt = new Date(); await ticket.save();
-  const linkedIds = ticket.workItemIds?.length ? ticket.workItemIds : (ticket.workItemId ? [ticket.workItemId] : []);
-  for (const id of linkedIds) {
-    const otherOpen = await Ticket.exists({ _id: { $ne: ticket._id }, status: "open", $or: [{ workItemId: id }, { workItemIds: id }] });
-    if (!otherOpen) {
-      const item = await WorkItem.findById(id);
-      if (item && item.status === "review") { item.status = item.ticketReview && item.progress === 100 ? "done" : "in-progress"; item.ticketReview = false; item.completedAt = item.status === "done" ? (item.completedAt || new Date()) : null; await item.save(); }
-    }
-  }
-  await syncProjectStatus(ticket.projectId);
+  await syncProjectProgress(ticket.projectId);
   publish(req, ticket.projectId);
   const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role").populate("employeeId", "name role")
     .populate("leadId", "name role").populate("resolvedBy", "name role").populate("workItemId", "title type").populate("workItemIds", "title type");
