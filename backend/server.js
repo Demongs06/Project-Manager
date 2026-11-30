@@ -90,17 +90,29 @@ io.use(async (socket, next) => {
 
 io.on("connection", socket => {
   socket.join(`user:${socket.data.user._id}`);
-  socket.on("project:join", async projectId => {
-    if (Date.now() - (socket.data.lastProjectJoin || 0) < 250) return;
-    socket.data.lastProjectJoin = Date.now();
-    if (!mongoose.isValidObjectId(projectId)) return;
-    const user = socket.data.user;
-    const project = await Project.findById(projectId).select("managerId teamLeadIds");
-    if (!project) return;
-    const isManager = user.role === "manager" && String(project.managerId) === String(user._id);
-    const isLead = user.role === "lead" && project.teamLeadIds.some(id => String(id) === String(user._id));
-    const isMember = user.role === "member" && await WorkItem.exists({ projectId, assigneeId: user._id });
-    if (isManager || isLead || isMember) socket.join(`project:${projectId}`);
+  socket.on("project:join", async projectIds => {
+    const ids = [...new Set((Array.isArray(projectIds) ? projectIds : [projectIds]).map(String))]
+      .filter(mongoose.isValidObjectId)
+      .slice(0, 50);
+    if (!ids.length) return;
+
+    try {
+      const user = socket.data.user;
+      const projects = await Project.find({ _id: { $in: ids } }).select("managerId teamLeadIds");
+      const memberProjectIds = user.role === "member"
+        ? new Set((await WorkItem.distinct("projectId", { projectId: { $in: ids }, assigneeId: user._id })).map(String))
+        : new Set();
+
+      for (const project of projects) {
+        const projectId = String(project._id);
+        const isManager = user.role === "manager" && String(project.managerId) === String(user._id);
+        const isLead = user.role === "lead" && project.teamLeadIds.some(id => String(id) === String(user._id));
+        const isMember = user.role === "member" && memberProjectIds.has(projectId);
+        if (isManager || isLead || isMember) socket.join(`project:${projectId}`);
+      }
+    } catch (error) {
+      console.error("Socket project room join failed:", error.message);
+    }
   });
 });
 
