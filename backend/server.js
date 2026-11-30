@@ -9,20 +9,39 @@ import WorkItem from "./models/WorkItem.js";
 import mongoose from "mongoose";
 import cors from "cors";
 import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.js";
 import projectRoutes from "./routes/projects.js";
 import workRoutes from "./routes/work.js";
 import ticketRoutes from "./routes/tickets.js";
+import { csrfProtection } from "./middleware/auth.js";
 
 const app = express();
+app.set("trust proxy", 1);
+const allowedOrigins = (process.env.CLIENT_URL || "").split(",").map(v => v.trim()).filter(Boolean);
+if (!allowedOrigins.length) throw new Error("CLIENT_URL must contain at least one trusted frontend origin.");
 app.use(helmet());
 app.use(cors({
-  origin: (process.env.CLIENT_URL || "").split(",").map(v => v.trim()).filter(Boolean),
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    const error = new Error("Request origin is not allowed.");
+    error.status = 403;
+    callback(error);
+  },
   credentials: true
 }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
+app.use(csrfProtection(allowedOrigins));
+
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { message: "Too many sign-in attempts. Try again in 15 minutes." } });
+const resetLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false, message: { message: "Too many password reset requests. Try again later." } });
+const setupLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { message: "Too many password setup attempts. Try again later." } });
+app.use("/api/auth/login", loginLimiter);
+app.use("/api/auth/forgot-password", resetLimiter);
+app.use("/api/auth/set-password", setupLimiter);
+app.use("/api/auth/register", resetLimiter);
 
 app.get("/api/health", (_req, res) => res.json({ success: true, service: "project-manager-api" }));
 app.use("/api/auth", authRoutes);
