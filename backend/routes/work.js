@@ -138,14 +138,12 @@ router.patch("/:id", async (req, res) => {
     if (hasChildren || hasLinkedTickets)
       return res.status(409).json({ message: "Progress and status are calculated automatically from child tasks and linked tickets." });
   }
-  if (req.body.status !== undefined && ["todo", "in-progress", "review", "done"].includes(req.body.status)) {
-    const hasOpenTicket = await Ticket.exists({ status: "open", $or: [{ workItemId: item._id }, { workItemIds: item._id }] });
-    item.status = hasOpenTicket ? "review" : req.body.status;
-    if (item.status === "done") item.progress = 100;
-    else item.progress = 0;
+  if (req.body.status !== undefined) {
+    item.status = req.body.status;
+    item.progress = item.status === "done" ? 100 : 0;
     item.completedAt = item.status === "done" ? new Date() : null;
   }
-  if (req.body.progress !== undefined && req.body.status !== "done") {
+  if (req.body.progress !== undefined) {
     item.progress = Number(req.body.progress);
     item.status = item.progress === 100 ? "done" : "in-progress";
     item.completedAt = item.status === "done" ? new Date() : null;
