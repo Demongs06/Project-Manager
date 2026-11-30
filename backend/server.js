@@ -53,7 +53,17 @@ app.use("/api/auth/forgot-password", resetLimiter);
 app.use("/api/auth/set-password", setupLimiter);
 app.use("/api/auth/register", resetLimiter);
 
-app.get("/api/health", (_req, res) => res.json({ success: true, service: "project-manager-api" }));
+app.get("/api/health", async (_req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) {
+      return res.status(503).json({ success: false, service: "project-manager-api" });
+    }
+    await mongoose.connection.db.admin().ping();
+    res.json({ success: true, service: "project-manager-api", database: "connected" });
+  } catch {
+    res.status(503).json({ success: false, service: "project-manager-api" });
+  }
+});
 app.use("/api/auth", authRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/work", workRoutes);
