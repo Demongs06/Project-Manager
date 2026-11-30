@@ -15,7 +15,7 @@ function publish(req, projectId) {
 
 async function syncProjectStatus(projectId) {
   const items = await WorkItem.find({ projectId }).select("status");
-  const status = !items.length ? "planning" : items.every(item => item.status === "done") ? "completed" : "active";
+  const status = !items.length ? "planning" : items.every(item => item.status === "done" || (item.status === "review" && item.ticketReview && item.progress === 100)) ? "completed" : "active";
   await Project.updateOne({ _id: projectId }, { $set: { status } });
 }
 
@@ -123,8 +123,10 @@ router.patch("/:id", async (req, res) => {
     const progress = Number(req.body.progress);
     if (!Number.isInteger(progress) || progress < 0 || progress > 100)
       return res.status(400).json({ message: "Progress must be a whole number from 0 to 100." });
+    const hasOpenTicket = await Ticket.exists({ status: "open", $or: [{ workItemId: item._id }, { workItemIds: item._id }] });
     item.progress = progress;
-    if (progress === 100) { item.status = "done"; item.completedAt = new Date(); }
+    if (hasOpenTicket) { item.status = "review"; if (!item.ticketReview) item.progress = 0; }
+    else if (progress === 100) { item.status = "done"; item.completedAt = new Date(); }
     else if (item.status === "done") { item.status = "in-progress"; item.completedAt = null; }
   }
   if (req.body.dueDate !== undefined) item.dueDate = req.body.dueDate || null;
