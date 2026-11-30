@@ -68,7 +68,7 @@ router.post("/", async (req, res) => {
   const { projectId, workItemId } = req.body;
   const title = String(req.body.title || "").trim();
   const description = String(req.body.description || "").trim();
-  if (!mongoose.isValidObjectId(projectId) || title.length < 4 || description.length < 8)
+  if (!mongoose.isValidObjectId(projectId) || title.length < 4 || title.length > 140 || description.length < 8 || description.length > 3000)
     return res.status(400).json({ message: "Choose a project and enter a clear title and description." });
   const access = await projectAccess(projectId, req.user);
   if (access.error) return res.status(access.error).json({ message: access.message });
