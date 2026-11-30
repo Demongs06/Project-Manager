@@ -51,7 +51,7 @@ function ProjectDetail({ user }) {
   if(!data)return <div className="page"><p>{error||"Loading project…"}</p></div>;
   const {project,items}=data, childrenOf=parent=>items.filter(i=>String(i.parentId||"")===String(parent||""));
   const ticketsOf=item=>progressTickets.filter(t=>String(t.workItemId?._id||t.workItemId)===String(item._id));
-  const progressOf=item=>{const children=childrenOf(item._id),linkedTickets=ticketsOf(item);const parts=[...children.map(progressOf),...linkedTickets.map(t=>t.status==="resolved"?100:0)];return parts.length?Math.round(parts.reduce((sum,value)=>sum+value,0)/parts.length):Math.max(0,Math.min(100,Number(item.progress??(item.status==="done"?100:0))));};
+  const progressOf=item=>{if(item.parentId)return item.status==="done"?100:0;const children=childrenOf(item._id),linkedTickets=ticketsOf(item);const parts=[...children.map(progressOf),...linkedTickets.map(t=>t.status==="resolved"?100:0)];return parts.length?Math.round(parts.reduce((sum,value)=>sum+value,0)/parts.length):Math.max(0,Math.min(100,Number(item.progress??(item.status==="done"?100:0))));};
   const roots=childrenOf(null);
   const overallProgress=roots.length?Math.round(roots.reduce((sum,item)=>sum+progressOf(item),0)/roots.length):0;
   // Manager-only reporting: each lead's rate is the average of their assigned top-level work packages.
