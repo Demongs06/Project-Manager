@@ -112,15 +112,8 @@ router.patch("/:id", allowRoles("manager"), async (req, res) => {
     if (description.length > 2000) return res.status(400).json({ message: "Project description must be 2,000 characters or fewer." });
     project.description = description;
   }
-  if (req.body.status !== undefined) {
-    if (!["planning", "active", "on-hold", "completed"].includes(req.body.status))
-      return res.status(400).json({ message: "Choose a valid project status." });
-    if (req.body.status === "completed") {
-      const progress = await syncProjectProgress(project._id);
-      if (progress.progress !== 100) return res.status(409).json({ message: "A project can only be completed when all work and tickets are complete." });
-    }
-    project.status = req.body.status;
-  }
+  if (req.body.status !== undefined)
+    return res.status(400).json({ message: "Project status is calculated automatically from work and ticket progress." });
   for (const key of ["startDate", "dueDate"]) {
     if (req.body[key] !== undefined) {
       if (req.body[key] && Number.isNaN(Date.parse(req.body[key]))) return res.status(400).json({ message: "Enter a valid project date." });
