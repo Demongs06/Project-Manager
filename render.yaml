@@ -15,3 +15,9 @@ services:
         generateValue: true
       - key: CLIENT_URL
         sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
