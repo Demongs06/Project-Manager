@@ -9,7 +9,8 @@ const userSchema = new mongoose.Schema({
   role: { type: String, enum: ["admin", "manager", "lead", "member"], default: "member" },
   managerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   leadId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
-  active: { type: Boolean, default: true }
+  active: { type: Boolean, default: true },
+  tokenVersion: { type: Number, default: 0, select: false }
 }, { timestamps: true });
 
 export default mongoose.model("User", userSchema);
