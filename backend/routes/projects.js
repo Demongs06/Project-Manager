@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Project from "../models/Project.js";
 import User from "../models/User.js";
 import WorkItem from "../models/WorkItem.js";
+import { syncProjectProgress } from "../utils/progress.js";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
 
 const router = Router();
@@ -34,10 +35,16 @@ router.get("/", async (req, res) => {
 
 router.post("/", allowRoles("manager"), async (req, res) => {
   const name = String(req.body.name || "").trim();
-  if (name.length < 2 || name.length > 120 || String(req.body.description || "").length > 2000) return res.status(400).json({ message: "Enter a project name (2–120 characters) and description up to 2,000 characters." });
+  const description = String(req.body.description || "").trim();
+  const startDate = req.body.startDate || undefined;
+  const dueDate = req.body.dueDate || undefined;
+  if (name.length < 2 || name.length > 120 || description.length > 2000 ||
+      (startDate && Number.isNaN(Date.parse(startDate))) || (dueDate && Number.isNaN(Date.parse(dueDate))) ||
+      (startDate && dueDate && Date.parse(startDate) > Date.parse(dueDate)))
+    return res.status(400).json({ message: "Enter a valid project name, description and date range." });
   const project = await Project.create({
-    name, description: String(req.body.description || "").trim(),
-    managerId: req.user._id, startDate: req.body.startDate || undefined, dueDate: req.body.dueDate || undefined
+    name, description, managerId: req.user._id,
+    startDate, dueDate
   });
   res.status(201).json({ project });
 });
@@ -46,6 +53,7 @@ router.get("/:id", async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Project not found." });
   const project = await visibleProject(req.params.id, req.user);
   if (!project) return res.status(404).json({ message: "Project not found." });
+  const { managedItemIds } = await syncProjectProgress(project._id);
   const [allItems, members] = await Promise.all([
     WorkItem.find({ projectId: project._id }).populate("assigneeId", "name role").populate("assignedBy", "name role").sort({ createdAt: 1 }),
     req.user.role === "member" ? [] : User.find({ $or: [{ _id: project.managerId }, { _id: { $in: project.teamLeadIds } }] }).select("name email role")
@@ -64,7 +72,7 @@ router.get("/:id", async (req, res) => {
     }
     items = allItems.filter(item => visibleIds.has(String(item._id)));
   }
-  res.json({ project, items, members });
+  res.json({ project, items: items.map(item => ({ ...item.toObject(), progressManaged: managedItemIds.has(String(item._id)) })), members });
 });
 
 router.post("/:id/leads", allowRoles("manager"), async (req, res) => {
@@ -82,9 +90,33 @@ router.patch("/:id", allowRoles("manager"), async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Project not found." });
   const project = await Project.findOne({ _id: req.params.id, managerId: req.user._id });
   if (!project) return res.status(404).json({ message: "Project not found." });
-  for (const key of ["name", "description", "status", "startDate", "dueDate"]) {
-    if (req.body[key] !== undefined) project[key] = req.body[key];
+  if (req.body.name !== undefined) {
+    const name = String(req.body.name).trim();
+    if (name.length < 2 || name.length > 120) return res.status(400).json({ message: "Project name must be 2–120 characters." });
+    project.name = name;
   }
+  if (req.body.description !== undefined) {
+    const description = String(req.body.description).trim();
+    if (description.length > 2000) return res.status(400).json({ message: "Project description must be 2,000 characters or fewer." });
+    project.description = description;
+  }
+  if (req.body.status !== undefined) {
+    if (!["planning", "active", "on-hold", "completed"].includes(req.body.status))
+      return res.status(400).json({ message: "Choose a valid project status." });
+    if (req.body.status === "completed") {
+      const progress = await syncProjectProgress(project._id);
+      if (progress.progress !== 100) return res.status(409).json({ message: "A project can only be completed when all work and tickets are complete." });
+    }
+    project.status = req.body.status;
+  }
+  for (const key of ["startDate", "dueDate"]) {
+    if (req.body[key] !== undefined) {
+      if (req.body[key] && Number.isNaN(Date.parse(req.body[key]))) return res.status(400).json({ message: "Enter a valid project date." });
+      project[key] = req.body[key] || null;
+    }
+  }
+  if (project.startDate && project.dueDate && project.startDate > project.dueDate)
+    return res.status(400).json({ message: "Project start date cannot be after its due date." });
   await project.save();
   res.json({ project });
 });
