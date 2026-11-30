@@ -70,6 +70,7 @@ router.post("/", async (req, res) => {
 
   if (access.scope === "manager") {
     const ticket = await Ticket.create({ projectId, title, description, priority, raisedBy: req.user._id, managerId: req.user._id });
+    await syncProjectProgress(projectId);
     publish(req, projectId);
     const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role");
     return res.status(201).json({ ticket: populated });
