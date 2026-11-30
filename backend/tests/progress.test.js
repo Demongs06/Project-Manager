@@ -104,3 +104,10 @@ test("subtasks contribute only zero or one hundred percent", () => {
   items[1].progress = 100;
   assert.equal(calculateProgress(items, []).progress, 100);
 });
+
+test("review status never counts as completed work", () => {
+  const result = calculateProgress([
+    { _id: "root", parentId: null, status: "review", progress: 100 }
+  ], []);
+  assert.equal(result.progress, 0);
+});
