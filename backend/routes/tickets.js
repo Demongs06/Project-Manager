@@ -15,7 +15,10 @@ async function projectAccess(projectId, user) {
   if (!project) return { error: 404, message: "Project not found." };
   if (user.role === "manager" && String(project.managerId) === String(user._id)) return { project, scope: "manager" };
   if (user.role === "lead" && project.teamLeadIds.some(id => String(id) === String(user._id))) return { project, scope: "lead" };
-  if (user.role === "member" && await WorkItem.exists({ projectId, assigneeId: user._id })) return { project, scope: "member" };
+  if (user.role === "member" && (
+    await WorkItem.exists({ projectId, assigneeId: user._id }) ||
+    await Ticket.exists({ projectId, $or: [{ raisedBy: user._id }, { employeeId: user._id }, { employeeIds: user._id }] })
+  )) return { project, scope: "member" };
   return { error: 403, message: "You do not have access to this project." };
 }
 
