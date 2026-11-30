@@ -9,7 +9,7 @@ import WorkItem from "./models/WorkItem.js";
 import mongoose from "mongoose";
 import cors from "cors";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.js";
 import projectRoutes from "./routes/projects.js";
@@ -33,7 +33,8 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "1mb" }));
 app.use((req, res, next) => {
-  if (req.body !== undefined && (!req.body || typeof req.body !== "object" || Array.isArray(req.body))) {
+  if (req.body === undefined) req.body = {};
+  if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
     return res.status(400).json({ message: "A JSON object is required." });
   }
   next();
@@ -87,6 +88,8 @@ io.use(async (socket, next) => {
 
 io.on("connection", socket => {
   socket.on("project:join", async projectId => {
+    if (Date.now() - (socket.data.lastProjectJoin || 0) < 250) return;
+    socket.data.lastProjectJoin = Date.now();
     if (!mongoose.isValidObjectId(projectId)) return;
     const user = socket.data.user;
     const project = await Project.findById(projectId).select("managerId teamLeadIds");
