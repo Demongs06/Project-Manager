@@ -10,10 +10,32 @@ async function api(path, options = {}) {
   if (!response.ok) throw new Error(data.message || "Request failed.");
   return data;
 }
-function Login({ onLogin }) {
-  const [mode,setMode]=useState("login"),[form,setForm]=useState({email:"",password:""}),[error,setError]=useState(""),[message,setMessage]=useState("");
-  const submit=async e=>{e.preventDefault();setError("");setMessage("");try{if(mode==="forgot"){const d=await api("/auth/forgot-password",{method:"POST",body:JSON.stringify({email:form.email})});setMessage(d.message);return;}const d=await api("/auth/login",{method:"POST",body:JSON.stringify(form)});onLogin(d.user);}catch(err){setError(err.message);}};
-  return <main className="auth-wrap"><section className="auth-card"><div className="brand-mark"><FolderKanban size={23}/></div><p className="eyebrow">TEAM WORKSPACE</p><h1>{mode==="login"?"Welcome back":"Set or reset password"}</h1><p className="muted">{mode==="forgot"?"Enter the email address provided by your workspace admin. We will send a secure password setup link.":"Plan work. Delegate clearly. Deliver together."}</p><form onSubmit={submit}><input type="email" placeholder="Work email" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/>{mode!=="forgot"&&<input type="password" placeholder="Password (10+ characters)" minLength="10" required value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/ >}{error&&<p className="error">{error}</p>}{message&&<p className="success">{message}</p>}<button className="primary full">{mode==="login"?"Sign in":"Send password link"}</button></form>{mode==="login"&&<button className="text-button" onClick={()=>{setMode("forgot");setError("");setMessage("");}}>First time? Set password / Forgot password</button>}{mode==="forgot"&&<button className="text-button" onClick={()=>{setMode("login");setError("");setMessage("");}}>Back to sign in</button>}</section></main>;
+function Login({ onLogin, registrationOpen }) {
+  const [mode,setMode]=useState("login"),[form,setForm]=useState({name:"",email:"",password:""}),[error,setError]=useState(""),[message,setMessage]=useState("");
+  const changeMode=next=>{setMode(next);setError("");setMessage("");};
+  const submit=async e=>{
+    e.preventDefault();setError("");setMessage("");
+    try {
+      if(mode==="forgot") {
+        const d=await api("/auth/forgot-password",{method:"POST",body:JSON.stringify({email:form.email})});
+        setMessage(d.message);return;
+      }
+      if(mode==="register") {
+        const d=await api("/auth/register",{method:"POST",body:JSON.stringify(form)});
+        onLogin(d.user);return;
+      }
+      const d=await api("/auth/login",{method:"POST",body:JSON.stringify(form)});
+      onLogin(d.user);
+    } catch(err) { setError(err.message); }
+  };
+  const title=mode==="login"?"Welcome back":mode==="register"?"Create workspace admin":"Set or reset password";
+  const description=mode==="forgot"
+    ?"Enter the email address provided by your workspace admin. We will send a secure password setup link."
+    :mode==="register"
+      ?"Create the first administrator account for this workspace. This option closes after the first account is created."
+      :"Plan work. Delegate clearly. Deliver together.";
+  const submitLabel=mode==="login"?"Sign in":mode==="register"?"Create admin account":"Send password link";
+  return <main className="auth-wrap"><section className="auth-card"><div className="brand-mark"><FolderKanban size={23}/></div><p className="eyebrow">TEAM WORKSPACE</p><h1>{title}</h1><p className="muted">{description}</p><form onSubmit={submit}>{mode==="register"&&<input placeholder="Full name" minLength="2" maxLength="80" required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/>}<input type="email" placeholder="Work email" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/>{mode!=="forgot"&&<input type="password" autoComplete={mode==="register"?"new-password":"current-password"} placeholder="Password (10+ characters)" minLength="10" required value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/ >}{error&&<p className="error">{error}</p>}{message&&<p className="success">{message}</p>}<button className="primary full">{submitLabel}</button></form>{mode==="login"&&<>{registrationOpen&&<button className="text-button" onClick={()=>changeMode("register")}>Create the first workspace admin</button>}<button className="text-button" onClick={()=>changeMode("forgot")}>First time? Set password / Forgot password</button></>}{mode!=="login"&&<button className="text-button" onClick={()=>changeMode("login")}>Back to sign in</button>}</section></main>;
 }
 function SetPassword({onLogin}) {
   const [params]=useSearchParams(),[password,setPassword]=useState(""),[error,setError]=useState("");
@@ -80,7 +102,7 @@ function Team({user}) {
  return <div className="page"><div className="page-heading"><div><p className="eyebrow">PEOPLE</p><h1>Team</h1><p className="muted">Your reporting structure and workspace members. User accounts and reporting assignments are managed by Admin.</p></div></div>{error&&<p className="error">{error}</p>}<div className="panel team-list">{users.length?users.map(u=><div className="team-row" key={u.id||u._id}><div className="avatar">{u.name[0]?.toUpperCase()}</div><div className="team-person"><strong>{u.name}</strong><small>{u.email}</small></div><span className={"role-pill "+u.role}>{u.role}</span></div>):<div className="empty compact"><Users size={25}/><h3>No team members yet</h3><p className="muted">Ask an admin to create and assign team accounts.</p></div>}</div></div>;
 }
 export default function App() {
- const [user,setUser]=useState(null),[checking,setChecking]=useState(true),[theme,setTheme]=useState(()=>localStorage.getItem("workspace-theme")==="dark"?"dark":"light"),navigate=useNavigate();
+ const [user,setUser]=useState(null),[checking,setChecking]=useState(true),[registrationOpen,setRegistrationOpen]=useState(false),[theme,setTheme]=useState(()=>localStorage.getItem("workspace-theme")==="dark"?"dark":"light"),navigate=useNavigate();
  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem("workspace-theme",theme);},[theme]);
  useEffect(()=>{api("/auth/me").then(d=>setUser(d.user)).catch(()=>{}).finally(()=>setChecking(false));},[]);
  const logout=async()=>{await api("/auth/logout",{method:"POST"});setUser(null);navigate("/");};
