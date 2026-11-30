@@ -66,6 +66,7 @@ router.get("/", async (req, res) => {
 
 router.post("/", async (req, res) => {
   const { projectId, workItemId } = req.body;
+  const priority = ["low", "medium", "high", "urgent"].includes(req.body.priority) ? req.body.priority : "medium";
   const title = String(req.body.title || "").trim();
   const description = String(req.body.description || "").trim();
   if (!mongoose.isValidObjectId(projectId) || title.length < 4 || title.length > 140 || description.length < 8 || description.length > 3000)
@@ -74,7 +75,7 @@ router.post("/", async (req, res) => {
   if (access.error) return res.status(access.error).json({ message: access.message });
 
   if (access.scope === "manager") {
-    const ticket = await Ticket.create({ projectId, title, description, raisedBy: req.user._id, managerId: req.user._id });
+    const ticket = await Ticket.create({ projectId, title, description, priority, raisedBy: req.user._id, managerId: req.user._id });
     publish(req, projectId);
     const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role");
     return res.status(201).json({ ticket: populated });
@@ -93,7 +94,7 @@ router.post("/", async (req, res) => {
   const leadId = assignee.role === "lead" ? assignee._id : assignee.leadId;
   const managerId = assignee.role === "manager" ? assignee._id : assignee.managerId;
   if (!leadId || !managerId) return res.status(409).json({ message: "The task assignee has no complete reporting chain." });
-  const ticket = await Ticket.create({ projectId, workItemId, workItemIds: [workItemId], title, description, raisedBy: req.user._id, employeeId: assignee._id, leadId, managerId });
+  const ticket = await Ticket.create({ projectId, workItemId, workItemIds: [workItemId], title, description, priority, raisedBy: req.user._id, employeeId: assignee._id, leadId, managerId });
   item.status = "review"; item.progress = 0; item.completedAt = null; await item.save();
   await syncProjectStatus(projectId);
   publish(req, projectId);
