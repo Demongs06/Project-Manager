@@ -77,6 +77,7 @@ router.post("/login", async (req, res, next) => {
 
 router.post("/logout", requireAuth, async (req, res) => {
   await User.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } });
+  req.app.get("io").in(`user:${req.user._id}`).disconnectSockets(true);
   res.clearCookie("pm_token", { httpOnly: true, path: "/", sameSite: process.env.NODE_ENV === "production" ? "none" : "lax", secure: process.env.NODE_ENV === "production" }).json({ success: true });
 });
 router.get("/me", requireAuth, (req, res) => res.json({ user: publicUser(req.user) }));
@@ -110,6 +111,7 @@ router.post("/set-password", async (req, res, next) => {
       { new: true, runValidators: true }
     );
     if (!user) return res.status(400).json({ message: "This password setup link is invalid or expired. Request a new one." });
+    req.app.get("io").in(`user:${user._id}`).disconnectSockets(true);
     const session = jwt.sign({ sub: user.id, ver: user.tokenVersion }, process.env.JWT_SECRET, { expiresIn: "7d", algorithm: "HS256", issuer: "project-manager-api", audience: "project-manager-web" });
     res.cookie("pm_token", session, cookieOptions).json({ user: publicUser(user) });
   } catch (error) { next(error); }
