@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Routes, Route, Navigate, Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { FolderKanban, ListTodo, Users, LogOut, Plus, ChevronRight, CalendarDays, CircleCheck, Clock3, ShieldCheck, Ticket as TicketIcon, CheckCircle2 } from "lucide-react";
+import { FolderKanban, ListTodo, Users, LogOut, Plus, ChevronRight, CalendarDays, CircleCheck, Clock3, ShieldCheck, Ticket as TicketIcon, CheckCircle2, Menu, X } from "lucide-react";
 import { io } from "socket.io-client";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
@@ -29,7 +29,9 @@ function AdminUsers() {
 }
 
 function Shell({ user, onLogout, children }) {
-  return <div className="app-shell"><aside className="sidebar"><div className="brand"><span className="brand-mark"><FolderKanban size={20}/></span><span>work<span className="brand-accent">space</span></span></div><p className="nav-label">WORKSPACE</p><Link to="/" className="nav-link"><FolderKanban size={18}/> Projects</Link><Link to="/team" className="nav-link"><Users size={18}/> Team</Link>{user.role==="admin"&&<Link to="/admin/users" className="nav-link"><ShieldCheck size={18}/> Admin</Link>}<div className="sidebar-bottom"><div className="user-chip"><div className="avatar">{user.name[0]?.toUpperCase()}</div><div><strong>{user.name}</strong><small>{user.role}</small></div></div><button className="logout" onClick={onLogout}><LogOut size={16}/> Sign out</button></div></aside><main className="main-area"><header className="topbar"><span>Workspace / <b>{user.role}</b></span><span className="secure"><ShieldCheck size={15}/> Private workspace</span></header>{children}</main></div>;
+  const [menuOpen,setMenuOpen]=useState(false);
+  const closeMenu=()=>setMenuOpen(false);
+  return <div className="app-shell">{menuOpen&&<button className="sidebar-backdrop" aria-label="Close navigation" onClick={closeMenu}/>}<aside className={"sidebar"+(menuOpen?" sidebar-open":"")}><div className="brand"><span className="brand-mark"><FolderKanban size={20}/></span><span>work<span className="brand-accent">space</span></span><button className="sidebar-close" aria-label="Close navigation" onClick={closeMenu}><X size={19}/></button></div><p className="nav-label">WORKSPACE</p><Link to="/" className="nav-link" onClick={closeMenu}><FolderKanban size={18}/> Projects</Link><Link to="/team" className="nav-link" onClick={closeMenu}><Users size={18}/> Team</Link>{user.role==="admin"&&<Link to="/admin/users" className="nav-link" onClick={closeMenu}><ShieldCheck size={18}/> Admin</Link>}<div className="sidebar-bottom"><div className="user-chip"><div className="avatar">{user.name[0]?.toUpperCase()}</div><div><strong>{user.name}</strong><small>{user.role}</small></div></div><button className="logout" onClick={onLogout}><LogOut size={16}/> Sign out</button></div></aside><main className="main-area"><header className="topbar"><button className="mobile-menu" aria-label="Open navigation" aria-expanded={menuOpen} onClick={()=>setMenuOpen(true)}><Menu size={20}/></button><span>Workspace / <b>{user.role}</b></span><span className="secure"><ShieldCheck size={15}/> Private workspace</span></header>{children}</main></div>;
 }
 function Dashboard({ user }) {
   const [projects,setProjects]=useState([]),[error,setError]=useState(""),[show,setShow]=useState(false),[form,setForm]=useState({name:"",description:""});
