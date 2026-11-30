@@ -474,3 +474,14 @@ html[data-theme="dark"] .org-avatar{background:#302b4b;color:#d1c9ff;border-colo
 html[data-theme="dark"] .org-profile.lead .org-avatar{background:#20394b;color:#9bd5f5;border-color:#426f89}
 html[data-theme="dark"] .org-profile.member .org-avatar{background:#1d3b31;color:#9bd9b8;border-color:#3c8062}
 html[data-theme="dark"] .org-stem,html[data-theme="dark"] .org-member-list{border-color:#514d65;background-color:transparent}
+
+/* Branch connectors between reporting levels */
+.org-manager-list,.org-lead-list{position:relative;padding-top:28px}
+.org-manager-list:before,.org-lead-list:before{content:"";position:absolute;top:0;left:calc(50% - 0.5px);width:1px;height:1px;background:#c9c5d7}
+.org-manager-list:after,.org-lead-list:after{content:"";position:absolute;top:0;left:calc(50% - 0.5px);right:auto;width:0;height:1px;background:#c9c5d7}
+.org-manager-list>.org-manager,.org-lead-list>.org-lead{position:relative}
+.org-manager-list>.org-manager:before,.org-lead-list>.org-lead:before{content:"";position:absolute;top:-28px;left:50%;height:28px;border-left:1px solid #c9c5d7}
+.org-manager-list:has(>.org-manager:nth-child(2)):after,.org-lead-list:has(>.org-lead:nth-child(2)):after{left:calc(50% - 50%);right:calc(50% - 50%);width:100%;border-top:1px solid #c9c5d7}
+.org-member-list .org-profile{position:relative}
+.org-member-list .org-profile:before{content:"";position:absolute;left:-20px;top:34px;width:20px;border-top:1px solid #c9c5d7}
+html[data-theme="dark"] .org-manager-list:after,html[data-theme="dark"] .org-lead-list:after,html[data-theme="dark"] .org-manager-list>.org-manager:before,html[data-theme="dark"] .org-lead-list>.org-lead:before,html[data-theme="dark"] .org-member-list .org-profile:before{border-color:#514d65}
