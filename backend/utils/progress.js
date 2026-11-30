@@ -30,7 +30,7 @@ export function calculateProgress(items, tickets) {
 
   const baseProgress = item => item.status === "done"
     ? 100
-    : item.type === "subtask" ? 0
+    : item.parentId ? 0
     : Math.max(0, Math.min(100, Number(item.progress) || 0));
 
   const progressOf = (item, visiting = new Set()) => {
