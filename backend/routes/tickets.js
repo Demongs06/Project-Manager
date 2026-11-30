@@ -32,7 +32,7 @@ router.get("/", async (req, res) => {
   if (access.scope === "manager") filter.managerId = req.user._id;
   else if (access.scope === "lead") filter.$or = [
     { leadId: req.user._id },
-    { leadId: null, managerId: access.project.managerId }
+    { leadId: null, managerId: access.project.managerId, status: "open" }
   ];
   else if (access.scope === "member") {
     const assignedIds = await WorkItem.find({ projectId, assigneeId: req.user._id }).distinct("_id");
