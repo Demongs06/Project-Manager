@@ -38,6 +38,7 @@ router.get("/", async (req, res) => {
     const assignedIds = await WorkItem.find({ projectId, assigneeId: req.user._id }).distinct("_id");
     filter.$or = [
       { employeeId: req.user._id },
+      { employeeIds: req.user._id },
       { raisedBy: req.user._id },
       { workItemIds: { $in: assignedIds } },
       { workItemId: { $in: assignedIds } }
@@ -45,7 +46,7 @@ router.get("/", async (req, res) => {
   }
   const tickets = await Ticket.find(filter)
     .populate("raisedBy", "name role")
-    .populate("employeeId", "name role")
+    .populate("employeeId", "name role").populate("employeeIds", "name role")
     .populate("leadId", "name role")
     .populate("resolvedBy", "name role")
     .populate("workItemId", "title type").populate("workItemIds", "title type")
@@ -84,7 +85,7 @@ router.post("/", async (req, res) => {
   const leadId = assignee.role === "lead" ? assignee._id : assignee.leadId;
   const managerId = assignee.role === "manager" ? assignee._id : assignee.managerId;
   if (!leadId || !managerId) return res.status(409).json({ message: "The task assignee has no complete reporting chain." });
-  const ticket = await Ticket.create({ projectId, workItemId, workItemIds: [workItemId], title, description, priority, raisedBy: req.user._id, employeeId: assignee._id, leadId, managerId });
+  const ticket = await Ticket.create({ projectId, workItemId, workItemIds: [workItemId], title, description, priority, raisedBy: req.user._id, employeeId: assignee._id, employeeIds: [assignee._id], leadId, managerId });
   item.status = "review"; item.progress = 0; item.completedAt = null; await item.save();
   await syncProjectProgress(projectId);
   publish(req, projectId);
@@ -119,6 +120,7 @@ router.patch("/:id/assign", async (req, res) => {
   ticket.workItemId = items[0]._id;
   ticket.leadId = req.user._id;
   ticket.employeeId = items[0].assigneeId._id;
+  ticket.employeeIds = [...new Set(items.map(item => String(item.assigneeId._id)))];
   await ticket.save();
   await syncProjectProgress(ticket.projectId);
   publish(req, ticket.projectId);
