@@ -9,6 +9,7 @@ const ticketSchema = new mongoose.Schema({
   priority: { type: String, enum: ["low", "medium", "high", "urgent"], default: "medium", index: true },
   raisedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   employeeId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+  employeeIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   leadId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
   managerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
   status: { type: String, enum: ["open", "resolved"], default: "open", index: true },
@@ -17,4 +18,5 @@ const ticketSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 ticketSchema.index({ workItemId: 1, status: 1 });
+ticketSchema.index({ projectId: 1, employeeIds: 1 });
 export default mongoose.model("Ticket", ticketSchema);
