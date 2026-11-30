@@ -96,12 +96,14 @@ router.patch("/:id/assign", async (req, res) => {
     return !assignee || (String(assignee._id) !== String(req.user._id) &&
       !(assignee.role === "member" && String(assignee.leadId) === String(req.user._id)));
   })) return res.status(403).json({ message: "Choose only subtasks assigned to you or your team members." });
+  const raisedBy = await User.findById(ticket.raisedBy).select("role");
+  const preserveProgress = raisedBy?.role === "manager";
   ticket.workItemIds = items.map(item => item._id);
   ticket.workItemId = items[0]._id;
   ticket.leadId = req.user._id;
   ticket.employeeId = items[0].assigneeId._id;
   await ticket.save();
-  for (const item of items) { item.status = "review"; item.progress = 0; item.completedAt = null; await item.save(); }
+  for (const item of items) { item.status = "review"; item.ticketReview = preserveProgress; if (!preserveProgress) item.progress = 0; item.completedAt = null; await item.save(); }
   publish(req, ticket.projectId);
   const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role").populate("employeeId", "name role")
     .populate("leadId", "name role").populate("workItemId", "title type").populate("workItemIds", "title type");
@@ -121,7 +123,7 @@ router.patch("/:id/resolve", async (req, res) => {
     const otherOpen = await Ticket.exists({ _id: { $ne: ticket._id }, status: "open", $or: [{ workItemId: id }, { workItemIds: id }] });
     if (!otherOpen) {
       const item = await WorkItem.findById(id);
-      if (item && item.status === "review") { item.status = "in-progress"; item.completedAt = null; await item.save(); }
+      if (item && item.status === "review") { item.status = item.ticketReview && item.progress === 100 ? "done" : "in-progress"; item.ticketReview = false; item.completedAt = item.status === "done" ? item.completedAt : null; await item.save(); }
     }
   }
   publish(req, ticket.projectId);
