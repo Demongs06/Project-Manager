@@ -22,14 +22,25 @@ async function visibleProject(projectId, user) {
 }
 
 router.get("/", async (req, res) => {
-  let filter = req.user.role === "manager" ? { managerId: req.user._id }
-    : req.user.role === "lead" ? { teamLeadIds: req.user._id } : { _id: { $exists: false } };
-  const contactFields = req.user.role === "member" ? "name role" : "name email role";
-  let projects = await Project.find(filter).populate("managerId", contactFields).populate("teamLeadIds", contactFields).sort({ updatedAt: -1 });
-  if (req.user.role === "member") {
+  let filter;
+  if (req.user.role === "manager") filter = { managerId: req.user._id };
+  else if (req.user.role === "lead") filter = { teamLeadIds: req.user._id };
+  else if (req.user.role === "member") {
     const ids = await WorkItem.distinct("projectId", { assigneeId: req.user._id });
-    projects = await Project.find({ _id: { $in: ids } }).populate("managerId", "name role").populate("teamLeadIds", "name role").sort({ updatedAt: -1 });
+    filter = { _id: { $in: ids } };
+  } else {
+    return res.json({ projects: [] });
   }
+
+  const visibleProjects = await Project.find(filter).select("_id");
+  const ids = visibleProjects.map(project => project._id);
+  await Promise.all(ids.map(projectId => syncProjectProgress(projectId)));
+
+  const contactFields = req.user.role === "member" ? "name role" : "name email role";
+  const projects = await Project.find({ _id: { $in: ids } })
+    .populate("managerId", contactFields)
+    .populate("teamLeadIds", contactFields)
+    .sort({ updatedAt: -1 });
   res.json({ projects });
 });
 
