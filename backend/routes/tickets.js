@@ -52,8 +52,7 @@ router.get("/", async (req, res) => {
   if (access.error) return res.status(access.error).json({ message: access.message });
   const filter = { projectId };
   if (access.scope === "manager") filter.managerId = req.user._id;
-  else if (access.scope === "lead") filter = { projectId };
-  else filter.$or = [{ employeeId: req.user._id }, { raisedBy: req.user._id }, { workItemIds: { $in: await WorkItem.find({ projectId, assigneeId: req.user._id }).distinct("_id") } }];
+  else if (access.scope === "member") filter.$or = [{ employeeId: req.user._id }, { raisedBy: req.user._id }, { workItemIds: { $in: await WorkItem.find({ projectId, assigneeId: req.user._id }).distinct("_id") } }];
   const progressTickets = [];
   const tickets = await Ticket.find(filter)
     .populate("raisedBy", "name role")
