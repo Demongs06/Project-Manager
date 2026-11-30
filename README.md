@@ -9,7 +9,7 @@ A team-first project management application built around a real reporting and de
 - **Team member** breaks their assigned tasks into smaller subtasks and tracks their own progress.
 - Subtasks can be nested further. Parent progress is calculated from its children, and project progress rolls up from top-level work.
 
-The API enforces the reporting hierarchy; the UI is not the security boundary.
+The API enforces the reporting hierarchy; the UI is not the security boundary. Admin accounts are limited to user administration and do not see project or ticket data.
 
 ## Stack
 
@@ -26,14 +26,14 @@ The API enforces the reporting hierarchy; the UI is not the security boundary.
 3. In `backend`, run `npm install` then `npm run dev`.
 4. Copy `frontend/.env.example` to `frontend/.env`.
 5. In `frontend`, run `npm install` then `npm run dev`.
-6. Open the Vite URL. The first registered account becomes the workspace manager. Registration closes after that first account is created.
+6. Open the Vite URL. The first registered account is restricted to `ADMIN_EMAIL` and becomes the workspace admin. Registration closes after that first account is created.
 
 ## Team setup
 
 1. The manager creates a project.
-2. In **Team**, the manager creates team lead accounts.
-3. In a project, the manager adds the first milestone and assigns it to a lead. That lead is automatically granted access to the project.
-4. The lead creates member accounts from **Team**. Those members report to that lead.
+2. The admin creates manager accounts and assigns each team lead to a manager from **Admin**.
+3. The admin creates member accounts and assigns each member to a team lead.
+4. A manager creates a project and assigns the first milestone to a lead. That lead is automatically granted access to the project.
 5. The lead opens the assigned milestone, creates child tasks and assigns them to their own members.
 6. Members create subtasks beneath work assigned to them and update statuses as they work.
 
