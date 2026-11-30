@@ -55,7 +55,8 @@ router.get("/", async (req, res) => {
 
 router.post("/", async (req, res) => {
   const { projectId, workItemId } = req.body;
-  const priority = ["low", "medium", "high", "urgent"].includes(req.body.priority) ? req.body.priority : "medium";
+  if (req.body.priority !== undefined && !["low", "medium", "high", "urgent"].includes(req.body.priority)) return res.status(400).json({ message: "Choose a valid ticket priority." });
+  const priority = req.body.priority || "medium";
   const title = String(req.body.title || "").trim();
   const description = String(req.body.description || "").trim();
   if (!mongoose.isValidObjectId(projectId) || title.length < 4 || title.length > 140 || description.length < 8 || description.length > 3000)
@@ -101,6 +102,8 @@ router.patch("/:id/assign", async (req, res) => {
   if (!project || !project.teamLeadIds.some(id => String(id) === String(req.user._id)))
     return res.status(403).json({ message: "You are not a lead on this project." });
   if (ticket.status !== "open") return res.status(409).json({ message: "Only open tickets can be assigned." });
+  if (ticket.leadId && String(ticket.leadId) !== String(req.user._id))
+    return res.status(403).json({ message: "This ticket is already assigned to another team lead." });
   const ids = Array.isArray(req.body.workItemIds) ? [...new Set(req.body.workItemIds.map(String))] : [];
   if (!ids.length || ids.length > 50 || ids.some(id => !mongoose.isValidObjectId(id)))
     return res.status(400).json({ message: "Select one or more subtasks." });
