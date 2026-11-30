@@ -59,6 +59,14 @@ router.post("/", async (req, res) => {
     if (!mongoose.isValidObjectId(parentId)) return res.status(400).json({ message: "Invalid parent task." });
     parent = await WorkItem.findOne({ _id: parentId, projectId });
     if (!parent) return res.status(404).json({ message: "Parent task not found." });
+    let depth = 1;
+    let ancestor = parent;
+    while (ancestor.parentId && depth < 8) {
+      ancestor = await WorkItem.findOne({ _id: ancestor.parentId, projectId }).select("parentId");
+      if (!ancestor) break;
+      depth++;
+    }
+    if (depth >= 8) return res.status(400).json({ message: "Work breakdown is limited to 8 levels." });
     if (parent.status === "done") return res.status(409).json({ message: "Reopen the parent before adding child work." });
     type = parent.type === "milestone" ? "task" : "subtask";
     if (req.user.role === "manager" && access.scope === "manager") {
