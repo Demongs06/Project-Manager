@@ -92,6 +92,8 @@ io.use(async (socket, next) => {
 io.on("connection", socket => {
   socket.join(`user:${socket.data.user._id}`);
   socket.on("project:join", async projectIds => {
+    if (Date.now() - (socket.data.lastProjectJoin || 0) < 250) return;
+    socket.data.lastProjectJoin = Date.now();
     const ids = [...new Set((Array.isArray(projectIds) ? projectIds : [projectIds]).map(String))]
       .filter(id => mongoose.isValidObjectId(id))
       .slice(0, 50);
