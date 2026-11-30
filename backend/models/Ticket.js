@@ -6,6 +6,7 @@ const ticketSchema = new mongoose.Schema({
   workItemIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "WorkItem" }],
   title: { type: String, required: true, trim: true, maxlength: 140 },
   description: { type: String, required: true, trim: true, maxlength: 3000 },
+  priority: { type: String, enum: ["low", "medium", "high", "urgent"], default: "medium", index: true },
   raisedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   employeeId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   leadId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
