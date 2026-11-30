@@ -102,6 +102,8 @@ router.patch("/:id/assign", async (req, res) => {
   if (!project || !project.teamLeadIds.some(id => String(id) === String(req.user._id)))
     return res.status(403).json({ message: "You are not a lead on this project." });
   if (ticket.status !== "open") return res.status(409).json({ message: "Only open tickets can be assigned." });
+  if (ticket.workItemId || ticket.workItemIds.length)
+    return res.status(409).json({ message: "This ticket has already been assigned to work items." });
   if (ticket.leadId && String(ticket.leadId) !== String(req.user._id))
     return res.status(403).json({ message: "This ticket is already assigned to another team lead." });
   const ids = Array.isArray(req.body.workItemIds) ? [...new Set(req.body.workItemIds.map(String))] : [];
