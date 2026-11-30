@@ -74,7 +74,7 @@ export async function syncProjectProgress(projectId) {
   ]);
 
   if (!items.length) {
-    await Project.updateOne({ _id: projectId }, { $set: { status: "planning" } });
+    await Project.updateOne({ _id: projectId, status: { $ne: "planning" } }, { $set: { status: "planning" } });
     return { progress: 0, managedItemIds: new Set() };
   }
 
@@ -89,9 +89,10 @@ export async function syncProjectProgress(projectId) {
     await item.save();
   }
 
+  const status = result.progress === 100 ? "completed" : "active";
   await Project.updateOne(
-    { _id: projectId },
-    { $set: { status: result.progress === 100 ? "completed" : "active" } }
+    { _id: projectId, status: { $ne: status } },
+    { $set: { status } }
   );
   return result;
 }
