@@ -19,9 +19,26 @@ async function projectAccess(projectId, user) {
 }
 
 async function syncProjectStatus(projectId) {
-  const items = await WorkItem.find({ projectId }).select("status ticketReview progress");
-  const status = !items.length ? "planning" : items.every(item => item.status === "done" || (item.status === "review" && item.ticketReview && item.progress === 100)) ? "completed" : "active";
-  await Project.updateOne({ _id: projectId }, { $set: { status } });
+  const items = await WorkItem.find({ projectId }).select("_id parentId status progress ticketReview");
+  if (!items.length) {
+    await Project.updateOne({ _id: projectId }, { $set: { status: "planning" } });
+    return;
+  }
+  const children = new Map();
+  for (const item of items) {
+    const key = String(item.parentId || "");
+    if (!children.has(key)) children.set(key, []);
+    children.get(key).push(item);
+  }
+  const progressOf = item => {
+    const descendants = children.get(String(item._id)) || [];
+    if (descendants.length) return descendants.reduce((sum, child) => sum + progressOf(child), 0) / descendants.length;
+    if (item.ticketReview && item.progress === 100) return 100;
+    return item.status === "done" ? 100 : Math.max(0, Math.min(100, Number(item.progress) || 0));
+  };
+  const roots = children.get("") || [];
+  const progress = roots.length ? roots.reduce((sum, item) => sum + progressOf(item), 0) / roots.length : 0;
+  await Project.updateOne({ _id: projectId }, { $set: { status: progress >= 100 ? "completed" : "active" } });
 }
 
 function publish(req, projectId) {
@@ -79,6 +96,7 @@ router.post("/", async (req, res) => {
   if (!leadId || !managerId) return res.status(409).json({ message: "The task assignee has no complete reporting chain." });
   const ticket = await Ticket.create({ projectId, workItemId, workItemIds: [workItemId], title, description, raisedBy: req.user._id, employeeId: assignee._id, leadId, managerId });
   item.status = "review"; item.progress = 0; item.completedAt = null; await item.save();
+  await syncProjectStatus(projectId);
   publish(req, projectId);
   const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role").populate("employeeId", "name role")
     .populate("leadId", "name role").populate("workItemId", "title type").populate("workItemIds", "title type");
@@ -111,7 +129,6 @@ router.patch("/:id/assign", async (req, res) => {
   await ticket.save();
   for (const item of items) { item.status = "review"; item.ticketReview = preserveProgress; if (!preserveProgress) item.progress = 0; item.completedAt = null; await item.save(); }
   await syncProjectStatus(ticket.projectId);
-  await syncProjectStatus(ticket.projectId);
   publish(req, ticket.projectId);
   const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role").populate("employeeId", "name role")
     .populate("leadId", "name role").populate("workItemId", "title type").populate("workItemIds", "title type");
@@ -134,6 +151,7 @@ router.patch("/:id/resolve", async (req, res) => {
       if (item && item.status === "review") { item.status = item.ticketReview && item.progress === 100 ? "done" : "in-progress"; item.ticketReview = false; item.completedAt = item.status === "done" ? (item.completedAt || new Date()) : null; await item.save(); }
     }
   }
+  await syncProjectStatus(ticket.projectId);
   publish(req, ticket.projectId);
   const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role").populate("employeeId", "name role")
     .populate("leadId", "name role").populate("resolvedBy", "name role").populate("workItemId", "title type").populate("workItemIds", "title type");
