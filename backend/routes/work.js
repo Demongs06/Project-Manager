@@ -145,7 +145,6 @@ router.patch("/:id", async (req, res) => {
   }
   if (req.body.dueDate !== undefined) { if (req.body.dueDate && Number.isNaN(Date.parse(req.body.dueDate))) return res.status(400).json({ message: "Enter a valid due date." }); item.dueDate = req.body.dueDate || null; }
   await item.save();
-  await syncAncestorStatuses(item);
   await syncProjectProgress(item.projectId);
   publish(req, item.projectId);
   res.json({ item });
