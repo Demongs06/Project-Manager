@@ -14,9 +14,26 @@ function publish(req, projectId) {
 }
 
 async function syncProjectStatus(projectId) {
-  const items = await WorkItem.find({ projectId }).select("status");
-  const status = !items.length ? "planning" : items.every(item => item.status === "done" || (item.status === "review" && item.ticketReview && item.progress === 100)) ? "completed" : "active";
-  await Project.updateOne({ _id: projectId }, { $set: { status } });
+  const items = await WorkItem.find({ projectId }).select("_id parentId status progress ticketReview");
+  if (!items.length) {
+    await Project.updateOne({ _id: projectId }, { $set: { status: "planning" } });
+    return;
+  }
+  const children = new Map();
+  for (const item of items) {
+    const key = String(item.parentId || "");
+    if (!children.has(key)) children.set(key, []);
+    children.get(key).push(item);
+  }
+  const progressOf = item => {
+    const descendants = children.get(String(item._id)) || [];
+    if (descendants.length) return descendants.reduce((sum, child) => sum + progressOf(child), 0) / descendants.length;
+    if (item.ticketReview && item.progress === 100) return 100;
+    return item.status === "done" ? 100 : Math.max(0, Math.min(100, Number(item.progress) || 0));
+  };
+  const roots = children.get("") || [];
+  const progress = roots.length ? roots.reduce((sum, item) => sum + progressOf(item), 0) / roots.length : 0;
+  await Project.updateOne({ _id: projectId }, { $set: { status: progress >= 100 ? "completed" : "active" } });
 }
 
 async function getProjectAccess(projectId, user) {
@@ -127,7 +144,7 @@ router.patch("/:id", async (req, res) => {
     item.progress = progress;
     if (hasOpenTicket) { item.status = "review"; if (!item.ticketReview) item.progress = 0; }
     else if (progress === 100) { item.status = "done"; item.completedAt = new Date(); }
-    else if (item.status === "done") { item.status = "in-progress"; item.completedAt = null; }
+    else { item.status = "in-progress"; item.completedAt = null; }
   }
   if (req.body.dueDate !== undefined) item.dueDate = req.body.dueDate || null;
   await item.save();
