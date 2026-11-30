@@ -87,6 +87,7 @@ io.use(async (socket, next) => {
 });
 
 io.on("connection", socket => {
+  socket.join(`user:${socket.data.user._id}`);
   socket.on("project:join", async projectId => {
     if (Date.now() - (socket.data.lastProjectJoin || 0) < 250) return;
     socket.data.lastProjectJoin = Date.now();
