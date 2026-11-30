@@ -128,7 +128,7 @@ router.post("/set-password", async (req, res, next) => {
 
 router.get("/admin/users", requireAuth, allowRoles("admin"), async (_req, res) => {
   const users = await User.find({}).select("+passwordHash name email role active").sort({ createdAt: -1 });
-  res.json({ users: users.map(user => ({ ...publicUser(user), active: user.active, passwordSet: Boolean(user.passwordHash) })) });
+  res.json({ users: users.map(user => ({ ...publicUser(user), managerId: user.managerId, leadId: user.leadId, active: user.active, passwordSet: Boolean(user.passwordHash) })) });
 });
 
 router.post("/admin/users", requireAuth, allowRoles("admin"), async (req, res, next) => {
@@ -170,12 +170,16 @@ router.post("/admin/users", requireAuth, allowRoles("admin"), async (req, res, n
 });
 
 router.get("/team", requireAuth, async (req, res) => {
-  const filter = req.user.role === "manager"
-    ? { $or: [{ _id: req.user._id }, { managerId: req.user._id }] }
-    : req.user.role === "lead"
-      ? { $or: [{ _id: req.user._id }, { leadId: req.user._id }] }
-      : { _id: req.user._id };
-  const users = await User.find(filter).select("name email role managerId leadId").sort({ name: 1 });
+  const current = req.user;
+  let filter;
+  if (current.role === "manager") {
+    filter = { active: true, $or: [{ role: "admin" }, { _id: current._id }, { managerId: current._id }] };
+  } else if (current.role === "lead") {
+    filter = { active: true, $or: [{ role: "admin" }, { _id: current._id }, { _id: current.managerId }, { leadId: current._id }] };
+  } else {
+    filter = { active: true, $or: [{ role: "admin" }, { _id: current._id }, { _id: current.managerId }, { _id: current.leadId }] };
+  }
+  const users = await User.find(filter).select("name email role managerId leadId active").sort({ role: 1, name: 1 });
   res.json({ users });
 });
 
