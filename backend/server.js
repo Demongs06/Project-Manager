@@ -93,7 +93,7 @@ io.on("connection", socket => {
   socket.join(`user:${socket.data.user._id}`);
   socket.on("project:join", async projectIds => {
     const ids = [...new Set((Array.isArray(projectIds) ? projectIds : [projectIds]).map(String))]
-      .filter(mongoose.isValidObjectId)
+      .filter(id => mongoose.isValidObjectId(id))
       .slice(0, 50);
     if (!ids.length) return;
 
