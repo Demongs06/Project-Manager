@@ -42,9 +42,11 @@ app.use((req, res, next) => {
 app.use(cookieParser());
 app.use(csrfProtection(allowedOrigins));
 
+const writeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false, skip: req => ["GET", "HEAD", "OPTIONS"].includes(req.method), message: { message: "Too many changes from this connection. Try again later." } });
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { message: "Too many sign-in attempts. Try again in 15 minutes." } });
 const resetLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false, message: { message: "Too many password reset requests. Try again later." } });
 const setupLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { message: "Too many password setup attempts. Try again later." } });
+app.use("/api", writeLimiter);
 app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/forgot-password", resetLimiter);
 app.use("/api/auth/set-password", setupLimiter);
