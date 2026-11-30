@@ -54,7 +54,17 @@ export function calculateProgress(items, tickets) {
     const id = String(item._id);
     const childItems = children.get(id) || [];
     const linkedTickets = ticketsByItem.get(id) || [];
-    if (!childItems.length && !linkedTickets.length) continue;
+    if (!childItems.length && !linkedTickets.length) {
+      const progress = baseProgress(item);
+      const status = item.status === "done" || (progress === 100 && item.status !== "review")
+        ? "done"
+        : item.status === "todo" && progress > 0 ? "in-progress" : item.status;
+      const completedAt = status === "done" ? (item.completedAt || new Date()) : null;
+      if (item.progress !== progress || item.status !== status ||
+          String(item.completedAt || "") !== String(completedAt || ""))
+        updates.push({ item, progress, status, completedAt });
+      continue;
+    }
 
     managedItemIds.add(id);
     const progress = progressOf(item);
