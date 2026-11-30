@@ -8,7 +8,7 @@ import { requireAuth, allowRoles } from "../middleware/auth.js";
 
 const router = Router();
 const cookieOptions = {
-  httpOnly: true, secure: process.env.NODE_ENV === "production",
+  httpOnly: true, secure: process.env.NODE_ENV === "production", path: "/",
   sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
   maxAge: 7 * 24 * 60 * 60 * 1000
 };
@@ -90,7 +90,7 @@ router.post("/forgot-password", async (req, res, next) => {
         user.passwordSetupTokenHash = hashToken(token);
         user.passwordSetupExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
         await user.save();
-        await sendPasswordLink(user, token);
+        try { await sendPasswordLink(user, token); } catch (error) { console.error("Password reset email delivery failed:", error.message); }
       }
     }
     res.json({ message: "If this email belongs to an active account, a password setup link has been sent." });
@@ -115,7 +115,7 @@ router.post("/set-password", async (req, res, next) => {
 });
 
 router.get("/admin/users", requireAuth, allowRoles("admin"), async (_req, res) => {
-  const users = await User.find({}).select("name email role active").sort({ createdAt: -1 });
+  const users = await User.find({}).select("+passwordHash name email role active").sort({ createdAt: -1 });
   res.json({ users: users.map(user => ({ ...publicUser(user), active: user.active, passwordSet: Boolean(user.passwordHash) })) });
 });
 
