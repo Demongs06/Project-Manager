@@ -93,7 +93,7 @@ router.post("/", async (req, res) => {
   item.status = "review"; item.progress = 0; item.completedAt = null; await item.save();
   await syncProjectProgress(projectId);
   publish(req, projectId);
-  const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role").populate("employeeId", "name role")
+  const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role").populate("employeeId", "name role").populate("employeeIds", "name role")
     .populate("leadId", "name role").populate("workItemId", "title type").populate("workItemIds", "title type");
   res.status(201).json({ ticket: populated });
 });
