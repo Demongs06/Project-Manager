@@ -36,6 +36,35 @@ async function syncProjectStatus(projectId) {
   await Project.updateOne({ _id: projectId }, { $set: { status: progress >= 100 ? "completed" : "active" } });
 }
 
+async function syncAncestorStatuses(item) {
+  const items = await WorkItem.find({ projectId: item.projectId }).select("_id parentId status progress ticketReview completedAt");
+  const byId = new Map(items.map(entry => [String(entry._id), entry]));
+  const children = new Map();
+  for (const entry of items) {
+    const key = String(entry.parentId || "");
+    if (!children.has(key)) children.set(key, []);
+    children.get(key).push(entry);
+  }
+  const subtreeComplete = entry => {
+    const descendants = children.get(String(entry._id)) || [];
+    if (descendants.length) return descendants.every(subtreeComplete);
+    return entry.status === "done" || (entry.ticketReview && entry.progress === 100);
+  };
+
+  let parentId = item.parentId;
+  while (parentId) {
+    const parent = byId.get(String(parentId));
+    if (!parent) break;
+    const descendants = children.get(String(parent._id)) || [];
+    const complete = descendants.length > 0 && descendants.every(subtreeComplete);
+    parent.status = complete ? "done" : "in-progress";
+    parent.progress = complete ? 100 : 0;
+    parent.completedAt = complete ? (parent.completedAt || new Date()) : null;
+    await parent.save();
+    parentId = parent.parentId;
+  }
+}
+
 async function getProjectAccess(projectId, user) {
   const project = await Project.findById(projectId);
   if (!project) return { error: 404, message: "Project not found." };
@@ -165,6 +194,7 @@ router.patch("/:id", async (req, res) => {
   }
   if (req.body.dueDate !== undefined) { if (req.body.dueDate && Number.isNaN(Date.parse(req.body.dueDate))) return res.status(400).json({ message: "Enter a valid due date." }); item.dueDate = req.body.dueDate || null; }
   await item.save();
+  await syncAncestorStatuses(item);
   await syncProjectStatus(item.projectId);
   publish(req, item.projectId);
   res.json({ item });
