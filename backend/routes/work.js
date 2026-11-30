@@ -45,7 +45,6 @@ router.post("/", async (req, res) => {
       depth++;
     }
     if (depth >= 8) return res.status(400).json({ message: "Work breakdown is limited to 8 levels." });
-    if (parent.status === "done") return res.status(409).json({ message: "Reopen the parent before adding child work." });
     type = parent.type === "milestone" ? "task" : "subtask";
     if (req.user.role === "manager" && access.scope === "manager") {
       // Managers may delegate directly to a lead or create work beneath their own project work.
@@ -61,6 +60,7 @@ router.post("/", async (req, res) => {
   }
 
   if (dueDate && Number.isNaN(Date.parse(dueDate))) return res.status(400).json({ message: "Enter a valid due date." });
+  if (priority !== undefined && !["low", "medium", "high", "urgent"].includes(priority)) return res.status(400).json({ message: "Choose a valid priority." });
   const assignee = await User.findOne({ _id: assigneeId, active: true });
   if (!assignee) return res.status(400).json({ message: "Choose an active team member." });
   if (req.user.role === "manager") {
