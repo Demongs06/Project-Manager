@@ -53,6 +53,8 @@ router.post("/register", async (req, res, next) => {
     const password = String(req.body.password || "");
     if (name.length < 2 || name.length > 80 || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email) || password.length < 10 || Buffer.byteLength(password, "utf8") > 72)
       return res.status(400).json({ message: "Enter a valid name, email and password (10+ characters)." });
+    const bootstrapEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+    if (!bootstrapEmail || email !== bootstrapEmail) return res.status(403).json({ message: "Initial admin registration is restricted to the configured ADMIN_EMAIL." });
     if (await User.exists({})) return res.status(403).json({ message: "Registration is closed. Ask your workspace admin for an invitation." });
     const user = await User.create({ name, email, passwordHash: await bcrypt.hash(password, 12), role: "admin" });
     const token = jwt.sign({ sub: user.id, ver: user.tokenVersion }, process.env.JWT_SECRET, { expiresIn: "7d", algorithm: "HS256", issuer: "project-manager-api", audience: "project-manager-web" });
