@@ -48,7 +48,7 @@ async function getProjectAccess(projectId, user) {
 
 router.post("/", async (req, res) => {
   const { projectId, parentId, title, description, assigneeId, dueDate, priority } = req.body;
-  if (!mongoose.isValidObjectId(projectId) || !String(title || "").trim())
+  if (!mongoose.isValidObjectId(projectId) || !mongoose.isValidObjectId(assigneeId) || !String(title || "").trim() || String(title).trim().length > 160 || String(description || "").length > 3000)
     return res.status(400).json({ message: "Project and task title are required." });
   const access = await getProjectAccess(projectId, req.user);
   if (access.error) return res.status(access.error).json({ message: access.message });
@@ -74,7 +74,7 @@ router.post("/", async (req, res) => {
     return res.status(403).json({ message: "Only managers can create top-level project work." });
   }
 
-  const assignee = await User.findOne({ _id: assigneeId, active: true });
+  if (dueDate && Number.isNaN(Date.parse(dueDate))) return res.status(400).json({ message: "Enter a valid due date." });\n  const assignee = await User.findOne({ _id: assigneeId, active: true });
   if (!assignee) return res.status(400).json({ message: "Choose an active team member." });
   if (req.user.role === "manager") {
     if (assignee.role !== "lead" || String(assignee.managerId) !== String(req.user._id))
@@ -146,7 +146,7 @@ router.patch("/:id", async (req, res) => {
     else if (progress === 100) { item.status = "done"; item.completedAt = new Date(); }
     else { item.status = "in-progress"; item.completedAt = null; }
   }
-  if (req.body.dueDate !== undefined) item.dueDate = req.body.dueDate || null;
+  if (req.body.dueDate !== undefined) { if (req.body.dueDate && Number.isNaN(Date.parse(req.body.dueDate))) return res.status(400).json({ message: "Enter a valid due date." }); item.dueDate = req.body.dueDate || null; }
   await item.save();
   await syncProjectStatus(item.projectId);
   publish(req, item.projectId);
