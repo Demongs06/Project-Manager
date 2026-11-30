@@ -65,6 +65,7 @@ router.get("/:id", async (req, res) => {
   const project = await visibleProject(req.params.id, req.user);
   if (!project) return res.status(404).json({ message: "Project not found." });
   const { managedItemIds } = await syncProjectProgress(project._id);
+  const refreshedProject = await Project.findById(project._id);
   const [allItems, members] = await Promise.all([
     WorkItem.find({ projectId: project._id }).populate("assigneeId", "name role leadId").populate("assignedBy", "name role").sort({ createdAt: 1 }),
     req.user.role === "member" ? [] : User.find({ $or: [{ _id: project.managerId }, { _id: { $in: project.teamLeadIds } }] }).select("name email role")
@@ -83,7 +84,7 @@ router.get("/:id", async (req, res) => {
     }
     items = allItems.filter(item => visibleIds.has(String(item._id)));
   }
-  res.json({ project, items: items.map(item => ({ ...item.toObject(), progressManaged: managedItemIds.has(String(item._id)) })), members });
+  res.json({ project: refreshedProject, items: items.map(item => ({ ...item.toObject(), progressManaged: managedItemIds.has(String(item._id)) })), members });
 });
 
 router.post("/:id/leads", allowRoles("manager"), async (req, res) => {
