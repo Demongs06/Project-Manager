@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Project from "../models/Project.js";
 import User from "../models/User.js";
 import WorkItem from "../models/WorkItem.js";
+import Ticket from "../models/Ticket.js";
 import { syncProjectProgress } from "../utils/progress.js";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
 
@@ -15,8 +16,11 @@ async function visibleProject(projectId, user) {
   if (user.role === "manager" && String(project.managerId) === String(user._id)) return project;
   if (user.role === "lead" && project.teamLeadIds.some(id => String(id) === String(user._id))) return project;
   if (user.role === "member") {
-    const assigned = await WorkItem.exists({ projectId, assigneeId: user._id });
-    if (assigned) return project;
+    const [assigned, hasTicket] = await Promise.all([
+      WorkItem.exists({ projectId, assigneeId: user._id }),
+      Ticket.exists({ projectId, $or: [{ raisedBy: user._id }, { employeeId: user._id }, { employeeIds: user._id }] })
+    ]);
+    if (assigned || hasTicket) return project;
   }
   return null;
 }
@@ -26,8 +30,11 @@ router.get("/", async (req, res) => {
   if (req.user.role === "manager") filter = { managerId: req.user._id };
   else if (req.user.role === "lead") filter = { teamLeadIds: req.user._id };
   else if (req.user.role === "member") {
-    const ids = await WorkItem.distinct("projectId", { assigneeId: req.user._id });
-    filter = { _id: { $in: ids } };
+    const [workProjectIds, ticketProjectIds] = await Promise.all([
+      WorkItem.distinct("projectId", { assigneeId: req.user._id }),
+      Ticket.distinct("projectId", { $or: [{ raisedBy: req.user._id }, { employeeId: req.user._id }, { employeeIds: req.user._id }] })
+    ]);
+    filter = { _id: { $in: [...new Set([...workProjectIds, ...ticketProjectIds].map(String))] } };
   } else {
     return res.json({ projects: [] });
   }
