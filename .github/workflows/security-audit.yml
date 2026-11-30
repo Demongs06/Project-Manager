@@ -22,6 +22,7 @@ jobs:
           node-version: 22
       - run: npm install --package-lock-only --ignore-scripts --no-audit
       - run: npm ci --ignore-scripts
+      - run: for file in server.js routes/*.js middleware/*.js models/*.js; do node --check "$file"; done
       - run: npm audit --audit-level=low
 
   frontend:
