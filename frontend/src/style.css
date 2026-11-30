@@ -315,3 +315,116 @@ body{background:#f5f5f7}
     margin:0;padding:11px 14px;font-size:13px;border:1px solid #ecebf1;border-radius:9px;
   }
 }
+
+
+/* Persistent light/dark workspace themes */
+.theme-toggle{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;
+  min-height:36px;padding:0 11px;border:1px solid #e8e6ef;border-radius:9px;
+  background:#f7f6fb;color:#5c4ac8;font-size:12px;font-weight:700;
+}
+.theme-toggle:hover{background:#efedfa}
+.topbar{gap:14px}
+@media(max-width:700px){.theme-toggle{min-height:34px;padding:0 9px}.theme-toggle span{display:none}}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  background:#151522;
+}
+html[data-theme="dark"] body,
+html[data-theme="dark"] #root,
+html[data-theme="dark"] .app-shell,
+html[data-theme="dark"] .main-area{background:#151522;color:#e8e7f0}
+html[data-theme="dark"] .sidebar{background:#1d1c2b;color:#e8e7f0;border-color:#302e40}
+html[data-theme="dark"] .brand,
+html[data-theme="dark"] .page h1,
+html[data-theme="dark"] .auth-card h1,
+html[data-theme="dark"] .kanban-column-heading strong,
+html[data-theme="dark"] .kanban-task-card .work-title strong,
+html[data-theme="dark"] .team-person strong,
+html[data-theme="dark"] .project-card,
+html[data-theme="dark"] .ticket-top h3{color:#eeedf6}
+html[data-theme="dark"] .nav-link,
+html[data-theme="dark"] .logout{color:#b6b3c7}
+html[data-theme="dark"] .nav-link:hover,
+html[data-theme="dark"] .nav-link:focus,
+html[data-theme="dark"] .logout:hover{background:#302d45;color:#fff}
+html[data-theme="dark"] .user-chip{border-color:#38364a}
+html[data-theme="dark"] .topbar{background:#1d1c2b;border-color:#302e40;color:#aaa7bc}
+html[data-theme="dark"] .topbar b{color:#e8e7f0}
+html[data-theme="dark"] .secure,
+html[data-theme="dark"] .muted,
+html[data-theme="dark"] .work-meta,
+html[data-theme="dark"] .ticket-meta,
+html[data-theme="dark"] .breadcrumb{color:#a6a3b8}
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .auth-card,
+html[data-theme="dark"] .project-card,
+html[data-theme="dark"] .kanban-task-card{background:#201f30;border-color:#363449;box-shadow:none}
+html[data-theme="dark"] .kanban-column{background:#1b1a29}
+html[data-theme="dark"] .kanban-count,
+html[data-theme="dark"] .priority,
+html[data-theme="dark"] .priority.medium,
+html[data-theme="dark"] .priority.low{background:#353348;color:#c0bdd0}
+html[data-theme="dark"] .secondary{background:#343247;color:#e1dfed;border-color:#454259}
+html[data-theme="dark"] .theme-toggle{background:#302d45;color:#ded9ff;border-color:#48445f}
+html[data-theme="dark"] .theme-toggle:hover{background:#3a3654}
+html[data-theme="dark"] .create-form input,
+html[data-theme="dark"] .create-form textarea,
+html[data-theme="dark"] .create-form select,
+html[data-theme="dark"] .auth-card input,
+html[data-theme="dark"] .work-item select,
+html[data-theme="dark"] .ticket-assign select{
+  background:#181725;color:#e8e7f0;border-color:#454257;
+}
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder{color:#817e96}
+html[data-theme="dark"] .work-item,
+html[data-theme="dark"] .team-row,
+html[data-theme="dark"] .ticket-card,
+html[data-theme="dark"] .project-meta,
+html[data-theme="dark"] .lead-progress-row{border-color:#373548}
+html[data-theme="dark"] .work-item.depth-1,
+html[data-theme="dark"] .work-item.depth-2,
+html[data-theme="dark"] .work-item.depth-3{border-left-color:#45415f}
+html[data-theme="dark"] .subtask-row>.work-item{background:#242337;border-color:#403d55!important}
+html[data-theme="dark"] .kanban-task-card .ticket-work-item{background:#29263d}
+html[data-theme="dark"] .kanban-task-card>.work-item>select{background:#181725;border-color:#454257}
+html[data-theme="dark"] .project-meta,
+html[data-theme="dark"] .team-person small,
+html[data-theme="dark"] .stat-card small{color:#aaa7bc}
+html[data-theme="dark"] .stat-icon,
+html[data-theme="dark"] .project-icon,
+html[data-theme="dark"] .empty-icon{background:#302b4b;color:#b6aaff}
+html[data-theme="dark"] .count-pill{background:#302b4b;color:#c7bcff}
+html[data-theme="dark"] .progress-track{background:#39374b}
+html[data-theme="dark"] .ticket-card>p{color:#c0bdd0}
+html[data-theme="dark"] .ticket-assign label{color:#c0bdd0}
+html[data-theme="dark"] .sidebar .nav-link{background:transparent}
+html[data-theme="dark"] .sidebar .nav-link:hover,
+html[data-theme="dark"] .sidebar .nav-link:focus{background:#302d45}
+html[data-theme="dark"] .sidebar-close,
+html[data-theme="dark"] .mobile-menu{background:#302d45;color:#ded9ff}
+html[data-theme="dark"] .sidebar .logout{border-color:#403d52}
+html[data-theme="dark"] .auth-wrap{background:radial-gradient(circle at 15% 15%,#292542,transparent 38%),#151522}
+html[data-theme="dark"] .status,
+html[data-theme="dark"] .role-pill{background:#353348;color:#cbc8d9}
+html[data-theme="dark"] .status.active,
+html[data-theme="dark"] .account-state.active{background:#173d31;color:#8bd6b1}
+html[data-theme="dark"] .status.completed{background:#292d52;color:#b5baff}
+html[data-theme="dark"] .role-pill.manager{background:#302d52;color:#c1baff}
+html[data-theme="dark"] .role-pill.lead{background:#20394b;color:#9bd5f5}
+html[data-theme="dark"] .role-pill.member{background:#1d3b31;color:#9bd9b8}
+html[data-theme="dark"] .ticket-status{background:#493324;color:#ffc28c}
+html[data-theme="dark"] .ticket-status.resolved,
+html[data-theme="dark"] .resolve-button{background:#173d31;color:#8bd6b1}
+html[data-theme="dark"] .ticket-penalty{background:#492b35;color:#ffabb6}
+html[data-theme="dark"] .ticket-card:has(.ticket-status.resolved) .ticket-penalty{background:#173d31;color:#8bd6b1}
+html[data-theme="dark"] .priority.urgent{background:#492b35;color:#ffabb6}
+html[data-theme="dark"] .priority.high{background:#49352d;color:#ffc08c}
+html[data-theme="dark"] .account-state.pending{background:#493b25;color:#f1c77c}
+html[data-theme="dark"] .sidebar-backdrop{background:#080812aa}
+html[data-theme="dark"] .work-item>select:focus,
+html[data-theme="dark"] .create-form input:focus,
+html[data-theme="dark"] .create-form textarea:focus,
+html[data-theme="dark"] .create-form select:focus,
+html[data-theme="dark"] .auth-card input:focus{border-color:#8878ed;box-shadow:0 0 0 3px #8878ed25}
