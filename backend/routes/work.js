@@ -13,6 +13,12 @@ function publish(req, projectId) {
   req.app.get("io").to(`project:${projectId}`).emit("project:changed", { projectId: String(projectId) });
 }
 
+async function syncProjectStatus(projectId) {
+  const items = await WorkItem.find({ projectId }).select("status");
+  const status = !items.length ? "planning" : items.every(item => item.status === "done") ? "completed" : "active";
+  await Project.updateOne({ _id: projectId }, { $set: { status } });
+}
+
 async function getProjectAccess(projectId, user) {
   const project = await Project.findById(projectId);
   if (!project) return { error: 404, message: "Project not found." };
@@ -76,6 +82,7 @@ router.post("/", async (req, res) => {
     assigneeId: assignee._id, assignedBy: req.user._id, createdBy: req.user._id,
     dueDate: dueDate || undefined, priority: ["low", "medium", "high", "urgent"].includes(priority) ? priority : "medium"
   });
+  await syncProjectStatus(projectId);
   publish(req, projectId);
   res.status(201).json({ item });
 });
@@ -106,7 +113,7 @@ router.patch("/:id", async (req, res) => {
       return res.status(409).json({ message: "Complete all child tasks before completing this item." });
   }
   if (req.body.status !== undefined && ["todo", "in-progress", "review", "done"].includes(req.body.status)) {
-    const hasOpenTicket = await Ticket.exists({ workItemId: item._id, status: "open" });
+    const hasOpenTicket = await Ticket.exists({ status: "open", $or: [{ workItemId: item._id }, { workItemIds: item._id }] });
     item.status = hasOpenTicket ? "review" : req.body.status;
     if (item.status === "done") item.progress = 100;
     if (item.status === "todo") item.progress = 0;
@@ -122,6 +129,7 @@ router.patch("/:id", async (req, res) => {
   }
   if (req.body.dueDate !== undefined) item.dueDate = req.body.dueDate || null;
   await item.save();
+  await syncProjectStatus(item.projectId);
   publish(req, item.projectId);
   res.json({ item });
 });
@@ -140,6 +148,7 @@ router.delete("/:id", async (req, res) => {
   };
   await descendants(item._id);
   await item.deleteOne();
+  await syncProjectStatus(item.projectId);
   publish(req, item.projectId);
   res.json({ success: true });
 });
