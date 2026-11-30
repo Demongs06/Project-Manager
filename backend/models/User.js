@@ -10,7 +10,7 @@ const userSchema = new mongoose.Schema({
   managerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   leadId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   active: { type: Boolean, default: true },
-  tokenVersion: { type: Number, default: 0, select: false }
+  tokenVersion: { type: Number, default: 0 }
 }, { timestamps: true });
 
 export default mongoose.model("User", userSchema);
