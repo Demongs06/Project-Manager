@@ -87,6 +87,16 @@ function Tickets({user}) {
  const [projects,setProjects]=useState([]),[tickets,setTickets]=useState([]),[itemsByProject,setItemsByProject]=useState({}),[team,setTeam]=useState([]),[selectedProject,setSelectedProject]=useState(""),[show,setShow]=useState(false),[form,setForm]=useState({workItemId:"",title:"",description:"",priority:"medium"}),[assignments,setAssignments]=useState({}),[error,setError]=useState("");
  const load=async()=>{try{const [pd,td]=await Promise.all([api("/projects"),api("/auth/team")]);const list=pd.projects||[];const results=await Promise.all(list.map(async project=>{const [ticketData,detail]=await Promise.all([api("/tickets?projectId="+project._id),api("/projects/"+project._id)]);return {project,tickets:ticketData.tickets||[],items:detail.items||[]};}));setProjects(list);setTeam(td.users);setTickets(results.flatMap(r=>r.tickets.map(t=>({...t,projectName:r.project.name}))));setItemsByProject(Object.fromEntries(results.map(r=>[r.project._id,{items:r.items,project:r.project}])));setSelectedProject(current=>list.some(p=>p._id===current)?current:list[0]?._id||"");}catch(e){setError(e.message);}};
  useEffect(()=>{load();},[]);
+ const projectRoomIds=projects.map(project=>project._id).join(",");
+ useEffect(()=>{
+  if(!projectRoomIds)return;
+  const socket=io(API.replace(/\\/api\\/?$/,""),{withCredentials:true});
+  const joinRooms=()=>socket.emit("project:join",projectRoomIds.split(","));
+  socket.on("connect",joinRooms);
+  socket.on("project:changed",()=>load());
+  if(socket.connected)joinRooms();
+  return()=>socket.disconnect();
+ },[projectRoomIds]);
  const items=itemsByProject[selectedProject]?.items||[];
  const ticketableItems=items.filter(i=>user.role==="manager"||i.assigneeId?._id===user.id||(user.role==="lead"&&i.assigneeId?.role==="member"&&team.some(t=>String(t._id)===String(i.assigneeId?._id)&&String(t.leadId)===user.id)));
  const order={urgent:0,high:1,medium:2,low:3},sort=list=>[...list].sort((x,y)=>(order[x.priority]??2)-(order[y.priority]??2)||new Date(y.createdAt||0)-new Date(x.createdAt||0));
