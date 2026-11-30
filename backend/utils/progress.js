@@ -6,6 +6,8 @@ export function calculateProgress(items, tickets) {
   const children = new Map();
   const ticketsByItem = new Map();
   const managedItemIds = new Set();
+  const itemIds = new Set(items.map(item => String(item._id)));
+  const unassignedTickets = [];
 
   for (const item of items) {
     const parentId = String(item.parentId || "");
@@ -18,7 +20,9 @@ export function calculateProgress(items, tickets) {
       ...(ticket.workItemIds || []).map(id => String(id?._id || id)),
       ...(ticket.workItemId ? [String(ticket.workItemId?._id || ticket.workItemId)] : [])
     ]);
-    for (const id of linkedIds) {
+    const validLinkedIds = [...linkedIds].filter(id => itemIds.has(id));
+    if (!validLinkedIds.length) unassignedTickets.push(ticket);
+    for (const id of validLinkedIds) {
       if (!ticketsByItem.has(id)) ticketsByItem.set(id, []);
       ticketsByItem.get(id).push(ticket);
     }
@@ -60,8 +64,12 @@ export function calculateProgress(items, tickets) {
   }
 
   const roots = children.get("") || [];
-  const progress = roots.length
-    ? Math.round(roots.reduce((sum, item) => sum + progressOf(item), 0) / roots.length)
+  const projectParts = [
+    ...roots.map(item => progressOf(item)),
+    ...unassignedTickets.map(ticket => ticket.status === "resolved" ? 100 : 0)
+  ];
+  const progress = projectParts.length
+    ? Math.round(projectParts.reduce((sum, value) => sum + value, 0) / projectParts.length)
     : 0;
 
   return { updates, progress, managedItemIds };
@@ -73,12 +81,11 @@ export async function syncProjectProgress(projectId) {
     Ticket.find({ projectId }).select("workItemId workItemIds status")
   ]);
 
-  if (!items.length) {
-    await Project.updateOne({ _id: projectId, status: { $ne: "planning" } }, { $set: { status: "planning" } });
-    return { progress: 0, managedItemIds: new Set() };
-  }
-
   const result = calculateProgress(items, tickets);
+  if (!items.length && !tickets.length) {
+    await Project.updateOne({ _id: projectId, status: { $ne: "planning" } }, { $set: { status: "planning" } });
+    return result;
+  }
   for (const update of result.updates) {
     const { item, progress, status, completedAt } = update;
     if (item.progress === progress && item.status === status &&
