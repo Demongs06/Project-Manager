@@ -46,6 +46,13 @@ If you did not expect this email, you can ignore it.`;
   }
 }
 
+router.get("/bootstrap-status", async (_req, res, next) => {
+  try {
+    const registrationOpen = Boolean(process.env.ADMIN_EMAIL?.trim()) && !(await User.exists({}));
+    res.json({ registrationOpen });
+  } catch (error) { next(error); }
+});
+
 router.post("/register", async (req, res, next) => {
   try {
     const name = String(req.body.name || "").trim();
