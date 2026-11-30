@@ -8,6 +8,7 @@ const workItemSchema = new mongoose.Schema({
   type: { type: String, enum: ["milestone", "task", "subtask"], default: "task" },
   status: { type: String, enum: ["todo", "in-progress", "review", "done"], default: "todo" },
   progress: { type: Number, min: 0, max: 100, default: 0 },
+  ticketReview: { type: Boolean, default: false },
   priority: { type: String, enum: ["low", "medium", "high", "urgent"], default: "medium" },
   assigneeId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
