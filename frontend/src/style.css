@@ -256,3 +256,62 @@ body{background:#f5f5f7}
 @media(prefers-reduced-motion:reduce){
   .sidebar{transition:none}
 }
+
+
+/* Priority order, two-column subtasks, and mobile sidebar alignment */
+.subtask-row{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:stretch;
+  gap:12px;
+  overflow:visible;
+  padding:10px 0 0;
+}
+.subtask-row>.work-item{
+  width:100%;
+  min-width:0;
+  margin:0!important;
+  padding:10px!important;
+}
+.subtask-row>.work-item>select{
+  display:block;
+  width:100%;
+  margin:8px auto 0!important;
+  padding:6px 8px;
+  text-align:center;
+  text-align-last:center;
+}
+.kanban-column-content{grid-template-columns:minmax(0,1fr)}
+.kanban-task-card{width:100%}
+.kanban-task-card>.work-item>select{
+  display:block;
+  width:100%;
+  margin:10px auto 0;
+  text-align:center;
+  text-align-last:center;
+}
+.ticket-top>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ticket-top h3{flex-basis:100%}
+.priority.medium,.priority.low{color:#777487;background:#f0eff4}
+.priority.urgent{color:#b42335;background:#ffe8eb}
+.priority.high{color:#bd4c4c;background:#fff0f0}
+@media(max-width:650px){
+  .subtask-row{grid-template-columns:minmax(0,1fr);gap:9px;padding:9px 0 0}
+  .subtask-row>.work-item{width:100%}
+  .sidebar .sidebar-bottom{
+    width:100%;display:flex;flex-direction:column;align-items:stretch;gap:12px;
+  }
+  .sidebar .user-chip{
+    display:flex;width:100%;min-width:0;gap:10px;padding:14px 4px 10px;
+    border-top:1px solid #ecebf1;
+  }
+  .sidebar .user-chip>div:last-child{min-width:0;flex:1}
+  .sidebar .user-chip strong{
+    display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;
+  }
+  .sidebar .user-chip small{margin-top:4px}
+  .sidebar .logout{
+    display:flex;justify-content:center;align-items:center;width:100%;min-height:42px;
+    margin:0;padding:11px 14px;font-size:13px;border:1px solid #ecebf1;border-radius:9px;
+  }
+}
