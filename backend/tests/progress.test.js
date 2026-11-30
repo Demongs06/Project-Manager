@@ -80,3 +80,15 @@ test("parent completes at 100 percent and reopens when new child work is added",
   assert.equal(reopenedParent.progress, 50);
   assert.equal(reopenedParent.status, "in-progress");
 });
+
+test("unassigned project-level tickets block completion until resolved or linked", () => {
+  const items = [{ _id: "root", parentId: null, status: "done", progress: 100 }];
+  const open = calculateProgress(items, [{ _id: "ticket", status: "open" }]);
+  assert.equal(open.progress, 50);
+
+  const resolved = calculateProgress(items, [{ _id: "ticket", status: "resolved" }]);
+  assert.equal(resolved.progress, 100);
+
+  const emptyProject = calculateProgress([], [{ _id: "ticket", status: "open" }]);
+  assert.equal(emptyProject.progress, 0);
+});
