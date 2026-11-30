@@ -47,7 +47,7 @@ Each invited user receives a time-limited password setup link by email and choos
 - Ticket visibility follows the reporting chain: employee, responsible team lead, and manager.
 - A ticket behaves like a subtask: an open ticket is 0% complete and a resolved ticket is 100% complete.
 - Each work item divides its 100% equally among its direct subtasks and linked tickets. Its progress is the average completion of those children; if it has none, its own completion value is used.
-- Parent and project progress roll up recursively, so adding a ticket changes the weight of existing subtasks and resolving it increases the roll-up naturally. Progress always remains between 0% and 100%.
+- Parent and project progress roll up recursively, so adding a linked ticket changes the weight of existing subtasks and resolving it increases the roll-up naturally. Unassigned manager tickets also count as project-level blockers until assigned or resolved. Progress always remains between 0% and 100%.
 - Team leads and managers can resolve tickets. The project detail and standalone tickets pages use authenticated Socket.IO rooms to refresh progress and ticket lists live for everyone currently viewing accessible projects.
 - Leaf tasks without subtasks or tickets have a base completion slider. When subtasks or tickets exist, their average determines the parent progress.
 
