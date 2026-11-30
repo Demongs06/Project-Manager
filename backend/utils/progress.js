@@ -30,6 +30,7 @@ export function calculateProgress(items, tickets) {
 
   const baseProgress = item => item.status === "done"
     ? 100
+    : item.type === "subtask" ? 0
     : Math.max(0, Math.min(100, Number(item.progress) || 0));
 
   const progressOf = (item, visiting = new Set()) => {
@@ -87,7 +88,7 @@ export function calculateProgress(items, tickets) {
 
 export async function syncProjectProgress(projectId) {
   const [items, tickets] = await Promise.all([
-    WorkItem.find({ projectId }).select("_id parentId status progress completedAt"),
+    WorkItem.find({ projectId }).select("_id parentId status progress completedAt type"),
     Ticket.find({ projectId }).select("workItemId workItemIds status")
   ]);
 
