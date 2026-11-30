@@ -131,7 +131,7 @@ router.patch("/:id/resolve", async (req, res) => {
     const otherOpen = await Ticket.exists({ _id: { $ne: ticket._id }, status: "open", $or: [{ workItemId: id }, { workItemIds: id }] });
     if (!otherOpen) {
       const item = await WorkItem.findById(id);
-      if (item && item.status === "review") { item.status = item.ticketReview && item.progress === 100 ? "done" : "in-progress"; item.ticketReview = false; item.completedAt = item.status === "done" ? item.completedAt : null; await item.save(); }
+      if (item && item.status === "review") { item.status = item.ticketReview && item.progress === 100 ? "done" : "in-progress"; item.ticketReview = false; item.completedAt = item.status === "done" ? (item.completedAt || new Date()) : null; await item.save(); }
     }
   }
   publish(req, ticket.projectId);
