@@ -129,6 +129,8 @@ router.patch("/:id", async (req, res) => {
     const progress = Number(req.body.progress);
     if (!Number.isInteger(progress) || progress < 0 || progress > 100)
       return res.status(400).json({ message: "Progress must be a whole number from 0 to 100." });
+    if (item.parentId && progress !== 0 && progress !== 100)
+      return res.status(400).json({ message: "Subtask progress must be either 0 or 100 percent." });
   }
   if (req.body.status !== undefined || req.body.progress !== undefined) {
     const [hasChildren, hasLinkedTickets] = await Promise.all([
