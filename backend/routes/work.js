@@ -45,10 +45,10 @@ async function syncAncestorStatuses(item) {
     if (!children.has(key)) children.set(key, []);
     children.get(key).push(entry);
   }
-  const subtreeComplete = entry => {
+  const progressOf = entry => {
     const descendants = children.get(String(entry._id)) || [];
-    if (descendants.length) return descendants.every(subtreeComplete);
-    return entry.status === "done" || (entry.ticketReview && entry.progress === 100);
+    if (!descendants.length) return entry.status === "done" ? 100 : 0;
+    return descendants.reduce((sum, child) => sum + progressOf(child), 0) / descendants.length;
   };
 
   let parentId = item.parentId;
@@ -56,10 +56,12 @@ async function syncAncestorStatuses(item) {
     const parent = byId.get(String(parentId));
     if (!parent) break;
     const descendants = children.get(String(parent._id)) || [];
-    const complete = descendants.length > 0 && descendants.every(subtreeComplete);
-    parent.status = complete ? "done" : "in-progress";
-    parent.progress = complete ? 100 : 0;
-    parent.completedAt = complete ? (parent.completedAt || new Date()) : null;
+    const progress = descendants.length
+      ? Math.round(descendants.reduce((sum, child) => sum + progressOf(child), 0) / descendants.length)
+      : 0;
+    parent.progress = progress;
+    parent.status = progress === 100 ? "done" : "in-progress";
+    parent.completedAt = progress === 100 ? (parent.completedAt || new Date()) : null;
     await parent.save();
     parentId = parent.parentId;
   }
