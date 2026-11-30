@@ -18,6 +18,12 @@ async function projectAccess(projectId, user) {
   return { error: 403, message: "You do not have access to this project." };
 }
 
+async function syncProjectStatus(projectId) {
+  const items = await WorkItem.find({ projectId }).select("status ticketReview progress");
+  const status = !items.length ? "planning" : items.every(item => item.status === "done" || (item.status === "review" && item.ticketReview && item.progress === 100)) ? "completed" : "active";
+  await Project.updateOne({ _id: projectId }, { $set: { status } });
+}
+
 function publish(req, projectId) {
   req.app.get("io").to(`project:${projectId}`).emit("project:changed", { projectId: String(projectId) });
 }
@@ -104,6 +110,8 @@ router.patch("/:id/assign", async (req, res) => {
   ticket.employeeId = items[0].assigneeId._id;
   await ticket.save();
   for (const item of items) { item.status = "review"; item.ticketReview = preserveProgress; if (!preserveProgress) item.progress = 0; item.completedAt = null; await item.save(); }
+  await syncProjectStatus(ticket.projectId);
+  await syncProjectStatus(ticket.projectId);
   publish(req, ticket.projectId);
   const populated = await Ticket.findById(ticket._id).populate("raisedBy", "name role").populate("employeeId", "name role")
     .populate("leadId", "name role").populate("workItemId", "title type").populate("workItemIds", "title type");
