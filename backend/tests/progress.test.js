@@ -92,3 +92,15 @@ test("unassigned project-level tickets block completion until resolved or linked
   const emptyProject = calculateProgress([], [{ _id: "ticket", status: "open" }]);
   assert.equal(emptyProject.progress, 0);
 });
+
+test("subtasks contribute only zero or one hundred percent", () => {
+  const items = [
+    { _id: "root", parentId: null, type: "milestone", status: "todo", progress: 0 },
+    { _id: "subtask", parentId: "root", type: "subtask", status: "in-progress", progress: 65 }
+  ];
+  assert.equal(calculateProgress(items, []).progress, 0);
+
+  items[1].status = "done";
+  items[1].progress = 100;
+  assert.equal(calculateProgress(items, []).progress, 100);
+});
