@@ -22,7 +22,7 @@ The API enforces the reporting hierarchy; the UI is not the security boundary. A
 ## Run locally
 
 1. Create a MongoDB database.
-2. Copy `backend/.env.example` to `backend/.env` and set `MONGODB_URI`, a long random `JWT_SECRET`, and `CLIENT_URL=http://localhost:5173`.
+2. Copy `backend/.env.example` to `backend/.env` and set `MONGODB_URI`, a long random `JWT_SECRET`, `ADMIN_EMAIL`, and `CLIENT_URL=http://localhost:5173`. Set `BREVO_API_KEY` and `MAIL_FROM` to enable account setup and password-reset emails.
 3. In `backend`, run `npm install` then `npm run dev`.
 4. Copy `frontend/.env.example` to `frontend/.env`.
 5. In `frontend`, run `npm install` then `npm run dev`.
@@ -60,6 +60,8 @@ Deploy the repository using `render.yaml` or create a Node web service with root
 - `MONGODB_URI`: MongoDB Atlas connection string
 - `JWT_SECRET`: long random secret
 - `CLIENT_URL`: exact Netlify site origin (no trailing slash)
+- `ADMIN_EMAIL`: email allowed to create the first admin account
+- `BREVO_API_KEY` and `MAIL_FROM`: Brevo API key and verified sender for invitations/password links
 - `NODE_ENV=production`
 
 Allow the Render service to reach your Atlas cluster.
