@@ -56,8 +56,10 @@ router.post("/", async (req, res) => {
     if (assignee.role !== "lead" || String(assignee.managerId) !== String(req.user._id))
       return res.status(403).json({ message: "Managers assign project work to their team leads." });
   } else if (req.user.role === "lead") {
-    if (assignee.role !== "member" || String(assignee.leadId) !== String(req.user._id))
-      return res.status(403).json({ message: "Team leads can assign work only to their team members." });
+    const assigningToSelf = String(assignee._id) === String(req.user._id);
+    const assigningToMember = assignee.role === "member" && String(assignee.leadId) === String(req.user._id);
+    if (!assigningToSelf && !assigningToMember)
+      return res.status(403).json({ message: "Team leads can assign subtasks to themselves or their own team members." });
   } else if (String(assignee._id) !== String(req.user._id)) {
     return res.status(403).json({ message: "Members can create subtasks for themselves only." });
   }
