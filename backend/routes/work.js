@@ -99,7 +99,12 @@ router.patch("/:id", async (req, res) => {
   if (access.error) return res.status(access.error).json({ message: access.message });
   const isAssignee = String(item.assigneeId) === String(req.user._id);
   const isManager = access.scope === "manager";
-  const isLead = access.scope === "lead" && isAssignee;
+  const assignedUser = access.scope === "lead" && !isAssignee
+    ? await User.findById(item.assigneeId).select("role leadId")
+    : null;
+  const isLead = access.scope === "lead" && (
+    isAssignee || (assignedUser?.role === "member" && String(assignedUser.leadId) === String(req.user._id))
+  );
   if (!isManager && !isLead && !isAssignee)
     return res.status(403).json({ message: "You cannot edit this task." });
 
@@ -156,7 +161,14 @@ router.delete("/:id", async (req, res) => {
   if (!item) return res.status(404).json({ message: "Task not found." });
   const access = await getProjectAccess(item.projectId, req.user);
   if (access.error) return res.status(access.error).json({ message: access.message });
-  if (access.scope !== "manager" && !(access.scope === "lead" && String(item.assigneeId) === String(req.user._id)))
+  const assignedUser = access.scope === "lead"
+    ? await User.findById(item.assigneeId).select("role leadId")
+    : null;
+  const responsibleLead = access.scope === "lead" && (
+    String(item.assigneeId) === String(req.user._id) ||
+    (assignedUser?.role === "member" && String(assignedUser.leadId) === String(req.user._id))
+  );
+  if (access.scope !== "manager" && !responsibleLead)
     return res.status(403).json({ message: "Only the manager or responsible lead can remove this work." });
   const deletedIds = [];
   const collectDescendants = async id => {
