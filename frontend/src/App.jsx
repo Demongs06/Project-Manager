@@ -90,7 +90,7 @@ function Tickets({user}) {
  const projectRoomIds=projects.map(project=>project._id).join(",");
  useEffect(()=>{
   if(!projectRoomIds)return;
-  const socket=io(API.replace(/\\/api\\/?$/,""),{withCredentials:true});
+  const socket=io(API.replace(/\/api\/?$/,""),{withCredentials:true});
   const joinRooms=()=>socket.emit("project:join",projectRoomIds.split(","));
   socket.on("connect",joinRooms);
   socket.on("project:changed",()=>load());
