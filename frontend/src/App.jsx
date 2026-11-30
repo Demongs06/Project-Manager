@@ -105,7 +105,7 @@ export default function App() {
  const [user,setUser]=useState(null),[checking,setChecking]=useState(true),[registrationOpen,setRegistrationOpen]=useState(false),[theme,setTheme]=useState(()=>localStorage.getItem("workspace-theme")==="dark"?"dark":"light"),navigate=useNavigate();
  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem("workspace-theme",theme);},[theme]);
  useEffect(()=>{api("/auth/me").then(d=>setUser(d.user)).catch(()=>{}).finally(()=>setChecking(false));api("/auth/bootstrap-status").then(d=>setRegistrationOpen(Boolean(d.registrationOpen))).catch(()=>{});},[]);
- const logout=async()=>{try{await api("/auth/logout",{method:"POST"});}finally{setUser(null);navigate("/");}};
+ const logout=async()=>{try{await api("/auth/logout",{method:"POST"});}catch{}setUser(null);navigate("/");};
  if(checking)return <div className="loading">Loading workspace…</div>;
  if(!user&&window.location.pathname==="/set-password")return <SetPassword onLogin={setUser}/>;
  if(!user)return <Login registrationOpen={registrationOpen} onLogin={nextUser=>{setUser(nextUser);setRegistrationOpen(false);}}/>;
