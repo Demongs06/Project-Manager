@@ -4,6 +4,7 @@ import WorkItem from "../models/WorkItem.js";
 import Project from "../models/Project.js";
 import User from "../models/User.js";
 import Ticket from "../models/Ticket.js";
+import { syncProjectProgress } from "../utils/progress.js";
 import { requireAuth } from "../middleware/auth.js";
 
 const router = Router();
@@ -11,60 +12,6 @@ router.use(requireAuth);
 
 function publish(req, projectId) {
   req.app.get("io").to(`project:${projectId}`).emit("project:changed", { projectId: String(projectId) });
-}
-
-async function syncProjectStatus(projectId) {
-  const items = await WorkItem.find({ projectId }).select("_id parentId status progress ticketReview");
-  if (!items.length) {
-    await Project.updateOne({ _id: projectId }, { $set: { status: "planning" } });
-    return;
-  }
-  const children = new Map();
-  for (const item of items) {
-    const key = String(item.parentId || "");
-    if (!children.has(key)) children.set(key, []);
-    children.get(key).push(item);
-  }
-  const progressOf = item => {
-    const descendants = children.get(String(item._id)) || [];
-    if (descendants.length) return descendants.reduce((sum, child) => sum + progressOf(child), 0) / descendants.length;
-    if (item.ticketReview && item.progress === 100) return 100;
-    return item.status === "done" ? 100 : Math.max(0, Math.min(100, Number(item.progress) || 0));
-  };
-  const roots = children.get("") || [];
-  const progress = roots.length ? roots.reduce((sum, item) => sum + progressOf(item), 0) / roots.length : 0;
-  await Project.updateOne({ _id: projectId }, { $set: { status: progress >= 100 ? "completed" : "active" } });
-}
-
-async function syncAncestorStatuses(item) {
-  const items = await WorkItem.find({ projectId: item.projectId }).select("_id parentId status progress ticketReview completedAt");
-  const byId = new Map(items.map(entry => [String(entry._id), entry]));
-  const children = new Map();
-  for (const entry of items) {
-    const key = String(entry.parentId || "");
-    if (!children.has(key)) children.set(key, []);
-    children.get(key).push(entry);
-  }
-  const progressOf = entry => {
-    const descendants = children.get(String(entry._id)) || [];
-    if (!descendants.length) return entry.status === "done" ? 100 : 0;
-    return descendants.reduce((sum, child) => sum + progressOf(child), 0) / descendants.length;
-  };
-
-  let parentId = item.parentId;
-  while (parentId) {
-    const parent = byId.get(String(parentId));
-    if (!parent) break;
-    const descendants = children.get(String(parent._id)) || [];
-    const progress = descendants.length
-      ? Math.round(descendants.reduce((sum, child) => sum + progressOf(child), 0) / descendants.length)
-      : 0;
-    parent.progress = progress;
-    parent.status = progress === 100 ? "done" : "in-progress";
-    parent.completedAt = progress === 100 ? (parent.completedAt || new Date()) : null;
-    await parent.save();
-    parentId = parent.parentId;
-  }
 }
 
 async function getProjectAccess(projectId, user) {
@@ -139,7 +86,7 @@ router.post("/", async (req, res) => {
     assigneeId: assignee._id, assignedBy: req.user._id, createdBy: req.user._id,
     dueDate: dueDate || undefined, priority: ["low", "medium", "high", "urgent"].includes(priority) ? priority : "medium"
   });
-  await syncProjectStatus(projectId);
+  await syncProjectProgress(item.projectId);
   publish(req, projectId);
   res.status(201).json({ item });
 });
@@ -165,39 +112,41 @@ router.patch("/:id", async (req, res) => {
     if (String(req.body.description).length > 3000) return res.status(400).json({ message: "Task description must be 3,000 characters or fewer." });
     item.description = String(req.body.description).trim();
   }
-  if (req.body.priority !== undefined && ["low", "medium", "high", "urgent"].includes(req.body.priority)) item.priority = req.body.priority;
-  if (req.body.status === "done" || Number(req.body.progress) === 100) {
-    const hasIncompleteDescendants = async id => {
-      const children = await WorkItem.find({ parentId: id }).select("_id status");
-      for (const child of children) {
-        if (child.status !== "done" || await hasIncompleteDescendants(child._id)) return true;
-      }
-      return false;
-    };
-    if (await hasIncompleteDescendants(item._id))
-      return res.status(409).json({ message: "Complete all child tasks before completing this item." });
+  if (req.body.priority !== undefined) {
+    if (!["low", "medium", "high", "urgent"].includes(req.body.priority)) return res.status(400).json({ message: "Choose a valid priority." });
+    item.priority = req.body.priority;
+  }
+  if (req.body.status !== undefined && !["todo", "in-progress", "review", "done"].includes(req.body.status))
+    return res.status(400).json({ message: "Choose a valid task status." });
+  if (req.body.progress !== undefined) {
+    const progress = Number(req.body.progress);
+    if (!Number.isInteger(progress) || progress < 0 || progress > 100)
+      return res.status(400).json({ message: "Progress must be a whole number from 0 to 100." });
+  }
+  if (req.body.status !== undefined || req.body.progress !== undefined) {
+    const [hasChildren, hasLinkedTickets] = await Promise.all([
+      WorkItem.exists({ parentId: item._id }),
+      Ticket.exists({ $or: [{ workItemId: item._id }, { workItemIds: item._id }] })
+    ]);
+    if (hasChildren || hasLinkedTickets)
+      return res.status(409).json({ message: "Progress and status are calculated automatically from child tasks and linked tickets." });
   }
   if (req.body.status !== undefined && ["todo", "in-progress", "review", "done"].includes(req.body.status)) {
     const hasOpenTicket = await Ticket.exists({ status: "open", $or: [{ workItemId: item._id }, { workItemIds: item._id }] });
     item.status = hasOpenTicket ? "review" : req.body.status;
     if (item.status === "done") item.progress = 100;
-    if (item.status === "todo") item.progress = 0;
+    else item.progress = 0;
     item.completedAt = item.status === "done" ? new Date() : null;
   }
   if (req.body.progress !== undefined && req.body.status !== "done") {
-    const progress = Number(req.body.progress);
-    if (!Number.isInteger(progress) || progress < 0 || progress > 100)
-      return res.status(400).json({ message: "Progress must be a whole number from 0 to 100." });
-    const hasOpenTicket = await Ticket.exists({ status: "open", $or: [{ workItemId: item._id }, { workItemIds: item._id }] });
-    item.progress = progress;
-    if (hasOpenTicket) { item.status = "review"; if (!item.ticketReview) item.progress = 0; }
-    else if (progress === 100) { item.status = "done"; item.completedAt = new Date(); }
-    else { item.status = "in-progress"; item.completedAt = null; }
+    item.progress = Number(req.body.progress);
+    item.status = item.progress === 100 ? "done" : "in-progress";
+    item.completedAt = item.status === "done" ? new Date() : null;
   }
   if (req.body.dueDate !== undefined) { if (req.body.dueDate && Number.isNaN(Date.parse(req.body.dueDate))) return res.status(400).json({ message: "Enter a valid due date." }); item.dueDate = req.body.dueDate || null; }
   await item.save();
   await syncAncestorStatuses(item);
-  await syncProjectStatus(item.projectId);
+  await syncProjectProgress(item.projectId);
   publish(req, item.projectId);
   res.json({ item });
 });
@@ -210,14 +159,27 @@ router.delete("/:id", async (req, res) => {
   if (access.error) return res.status(access.error).json({ message: access.message });
   if (access.scope !== "manager" && !(access.scope === "lead" && String(item.assigneeId) === String(req.user._id)))
     return res.status(403).json({ message: "Only the manager or responsible lead can remove this work." });
-  const descendants = async id => {
+  const deletedIds = [];
+  const collectDescendants = async id => {
+    deletedIds.push(id);
     const children = await WorkItem.find({ parentId: id }).select("_id");
-    for (const child of children) await descendants(child._id);
-    await WorkItem.deleteMany({ parentId: id });
+    for (const child of children) await collectDescendants(child._id);
   };
-  await descendants(item._id);
-  await item.deleteOne();
-  await syncProjectStatus(item.projectId);
+  await collectDescendants(item._id);
+
+  const deletedSet = new Set(deletedIds.map(String));
+  const affectedTickets = await Ticket.find({
+    $or: [{ workItemId: { $in: deletedIds } }, { workItemIds: { $in: deletedIds } }]
+  });
+  for (const ticket of affectedTickets) {
+    const remainingIds = ticket.workItemIds.filter(id => !deletedSet.has(String(id)));
+    const legacyId = ticket.workItemId && !deletedSet.has(String(ticket.workItemId)) ? ticket.workItemId : null;
+    ticket.workItemIds = remainingIds;
+    ticket.workItemId = legacyId || remainingIds[0] || null;
+    await ticket.save();
+  }
+  await WorkItem.deleteMany({ _id: { $in: deletedIds } });
+  await syncProjectProgress(item.projectId);
   publish(req, item.projectId);
   res.json({ success: true });
 });
