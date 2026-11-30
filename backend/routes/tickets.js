@@ -103,6 +103,7 @@ router.post("/", async (req, res) => {
 });
 
 router.patch("/:id/assign", async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Ticket not found." });
   const ticket = await Ticket.findById(req.params.id);
   if (!ticket) return res.status(404).json({ message: "Ticket not found." });
   if (req.user.role !== "lead") return res.status(403).json({ message: "Only team leads can assign tickets." });
@@ -135,6 +136,7 @@ router.patch("/:id/assign", async (req, res) => {
 });
 
 router.patch("/:id/resolve", async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Ticket not found." });
   const ticket = await Ticket.findById(req.params.id);
   if (!ticket) return res.status(404).json({ message: "Ticket not found." });
   const canResolve = req.user.role === "manager" && String(ticket.managerId) === String(req.user._id) ||
