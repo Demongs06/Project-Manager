@@ -55,7 +55,7 @@ router.get("/:id", async (req, res) => {
   if (!project) return res.status(404).json({ message: "Project not found." });
   const { managedItemIds } = await syncProjectProgress(project._id);
   const [allItems, members] = await Promise.all([
-    WorkItem.find({ projectId: project._id }).populate("assigneeId", "name role").populate("assignedBy", "name role").sort({ createdAt: 1 }),
+    WorkItem.find({ projectId: project._id }).populate("assigneeId", "name role leadId").populate("assignedBy", "name role").sort({ createdAt: 1 }),
     req.user.role === "member" ? [] : User.find({ $or: [{ _id: project.managerId }, { _id: { $in: project.teamLeadIds } }] }).select("name email role")
   ]);
   let items = allItems;
