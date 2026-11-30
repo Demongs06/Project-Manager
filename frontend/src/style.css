@@ -121,3 +121,67 @@ button,input,textarea,select{max-width:100%}
   .page h1{font-size:22px}
   .auth-card{padding:22px 16px}
 }
+
+
+/* Project board theme based on the supplied dashboard reference */
+:root{font-family:'DM Sans',sans-serif;color:#202039;background:#f5f5f7}
+body{background:#f5f5f7}
+.sidebar{background:#fff;color:#26243c;border-right:1px solid #e8e8ee;padding:25px 15px}
+.brand{color:#24213b;margin-bottom:48px}
+.brand-mark{background:#5940d8;border-radius:10px}
+.brand-accent{color:#7764e8}
+.nav-label{color:#9a98a8}
+.nav-link{color:#777687;border-radius:8px;padding:11px 12px}
+.nav-link:hover,.nav-link:focus{background:#f0edff;color:#4f39ca}
+.logout{color:#777687;border-radius:8px}
+.logout:hover{background:#f4f2fb;color:#4f39ca}
+.user-chip{border-color:#ecebf1}
+.user-chip small{color:#9290a0}
+.main-area{background:#fff}
+.topbar{height:78px;padding:0 38px;background:#fff;border-bottom:1px solid #ecebf0;color:#858392}
+.page{max-width:none;padding:34px 38px}
+.page-heading h1{color:#201e3a;font-size:32px}
+.eyebrow{color:#6a52dc}
+.primary{background:#5940d8;box-shadow:none;border-radius:8px}
+.primary:hover{background:#4931c7}
+.secondary{background:#f4f3f7;color:#686677;border:1px solid #e7e6ec}
+.panel{border:1px solid #eeedf1;border-radius:12px;box-shadow:0 2px 10px #1e1b3510}
+.stats-grid{gap:18px}
+.stat-card{padding:19px}
+.stat-icon,.project-icon,.empty-icon{background:#f0edff;color:#5a43d5}
+.project-card{box-shadow:none}
+.project-card:hover{box-shadow:0 7px 20px #25204410}
+.work-panel{padding:22px;background:transparent;border:0;box-shadow:none}
+.work-panel>.section-heading{margin-bottom:20px}
+.work-panel>.project-progress{display:none}
+.kanban-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
+.kanban-column{background:#f6f6f8;border-radius:12px;padding:15px;min-width:0}
+.kanban-column-heading{padding:1px 2px 13px;border-bottom:3px solid #d9d5f6;margin-bottom:14px}
+.kanban-column.orange .kanban-column-heading{border-color:#efc45b}
+.kanban-column.green .kanban-column-heading{border-color:#a8d5ad}
+.kanban-column-heading>div{display:flex;align-items:center;gap:9px}
+.kanban-column-heading strong{font:700 14px Manrope;color:#29273f}
+.kanban-dot{width:8px;height:8px;border-radius:50%;background:#6048db}
+.orange .kanban-dot{background:#e9b43e}.green .kanban-dot{background:#83bf8c}
+.kanban-count{font-size:10px;color:#8e8b99;background:#ecebf0;padding:3px 7px;border-radius:20px}
+.kanban-column-content{display:grid;gap:13px}
+.kanban-task-card{background:#fff;border:1px solid #eeedf2;border-radius:10px;padding:13px;box-shadow:0 2px 8px #201d3508;min-width:0}
+.kanban-task-card>.work-item{border:0;padding:0;margin:0}
+.kanban-task-card .work-main{display:block}
+.kanban-task-card .work-title{align-items:flex-start}
+.kanban-task-card .work-title strong{font:700 13px Manrope;color:#29273f;line-height:1.4}
+.kanban-task-card .priority{margin-left:auto}
+.kanban-task-card .work-progress{max-width:none;margin:12px 0 0}
+.kanban-task-card .work-meta{margin:11px 0 0;flex-wrap:wrap}
+.kanban-task-card>.work-item>select{width:100%;margin:12px 0 0;background:#fafafd;border-color:#ecebf1}
+.kanban-task-card .work-item.depth-1,.kanban-task-card .work-item.depth-2,.kanban-task-card .work-item.depth-3{margin:13px 0 0 8px;padding:10px 0 0 10px;border-top:1px solid #f0eff4;border-left:2px solid #e5e1fa}
+.kanban-task-card .ticket-work-item{background:#fbfaff;padding:9px;border-radius:7px}
+.kanban-empty{font-size:11px;color:#aaa7b3;text-align:center;padding:22px 8px;margin:0}
+.breadcrumb{color:#9693a2}
+.breadcrumb a{color:#6048db}
+.count-pill{background:#f0edff;color:#5942d1}
+.create-form{box-shadow:0 3px 15px #211d350b}
+.auth-wrap{background:radial-gradient(circle at 15% 15%,#eeebff,transparent 36%),#f6f6f8}
+.auth-card{border-radius:14px;box-shadow:0 15px 50px #24203d12}
+@media(max-width:950px){.kanban-board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.sidebar{background:#fff}.topbar{height:55px;padding:0 16px}.page{padding:22px 14px}.page-heading h1{font-size:25px}.kanban-board{grid-template-columns:minmax(0,1fr);gap:12px}.kanban-column{padding:12px}.work-panel{padding:0}.work-panel>.section-heading{padding:0 2px}.kanban-task-card .work-item.depth-1,.kanban-task-card .work-item.depth-2,.kanban-task-card .work-item.depth-3{margin-left:5px}}
