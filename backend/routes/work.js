@@ -123,6 +123,8 @@ router.patch("/:id", async (req, res) => {
   }
   if (req.body.status !== undefined && !["todo", "in-progress", "review", "done"].includes(req.body.status))
     return res.status(400).json({ message: "Choose a valid task status." });
+  if (req.body.status !== undefined && req.body.progress !== undefined)
+    return res.status(400).json({ message: "Update either task status or progress, not both at once." });
   if (req.body.progress !== undefined) {
     const progress = Number(req.body.progress);
     if (!Number.isInteger(progress) || progress < 0 || progress > 100)
