@@ -22,17 +22,18 @@ async function visibleProject(projectId, user) {
 router.get("/", async (req, res) => {
   let filter = req.user.role === "manager" ? { managerId: req.user._id }
     : req.user.role === "lead" ? { teamLeadIds: req.user._id } : {};
-  let projects = await Project.find(filter).populate("managerId", "name email").populate("teamLeadIds", "name email").sort({ updatedAt: -1 });
+  const contactFields = req.user.role === "member" ? "name role" : "name email role";
+  let projects = await Project.find(filter).populate("managerId", contactFields).populate("teamLeadIds", contactFields).sort({ updatedAt: -1 });
   if (req.user.role === "member") {
     const ids = await WorkItem.distinct("projectId", { assigneeId: req.user._id });
-    projects = await Project.find({ _id: { $in: ids } }).populate("managerId", "name email").populate("teamLeadIds", "name email");
+    projects = await Project.find({ _id: { $in: ids } }).populate("managerId", "name role").populate("teamLeadIds", "name role").sort({ updatedAt: -1 });
   }
   res.json({ projects });
 });
 
 router.post("/", allowRoles("manager"), async (req, res) => {
   const name = String(req.body.name || "").trim();
-  if (name.length < 2) return res.status(400).json({ message: "Project name is required." });
+  if (name.length < 2 || name.length > 120 || String(req.body.description || "").length > 2000) return res.status(400).json({ message: "Enter a project name (2–120 characters) and description up to 2,000 characters." });
   const project = await Project.create({
     name, description: String(req.body.description || "").trim(),
     managerId: req.user._id, startDate: req.body.startDate || undefined, dueDate: req.body.dueDate || undefined
@@ -43,10 +44,24 @@ router.post("/", allowRoles("manager"), async (req, res) => {
 router.get("/:id", async (req, res) => {
   const project = await visibleProject(req.params.id, req.user);
   if (!project) return res.status(404).json({ message: "Project not found." });
-  const [items, members] = await Promise.all([
-    WorkItem.find({ projectId: project._id }).populate("assigneeId", "name email role").populate("assignedBy", "name role").sort({ createdAt: 1 }),
-    User.find({ $or: [{ _id: project.managerId }, { _id: { $in: project.teamLeadIds } }] }).select("name email role")
+  const [allItems, members] = await Promise.all([
+    WorkItem.find({ projectId: project._id }).populate("assigneeId", "name role").populate("assignedBy", "name role").sort({ createdAt: 1 }),
+    req.user.role === "member" ? [] : User.find({ $or: [{ _id: project.managerId }, { _id: { $in: project.teamLeadIds } }] }).select("name email role")
   ]);
+  let items = allItems;
+  if (req.user.role === "member") {
+    const byId = new Map(allItems.map(item => [String(item._id), item]));
+    const visibleIds = new Set();
+    for (const item of allItems) {
+      if (String(item.assigneeId?._id) !== String(req.user._id)) continue;
+      let current = item;
+      while (current && !visibleIds.has(String(current._id))) {
+        visibleIds.add(String(current._id));
+        current = byId.get(String(current.parentId || ""));
+      }
+    }
+    items = allItems.filter(item => visibleIds.has(String(item._id)));
+  }
   res.json({ project, items, members });
 });
 
