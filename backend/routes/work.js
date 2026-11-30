@@ -82,7 +82,8 @@ router.post("/", async (req, res) => {
     return res.status(403).json({ message: "Only managers can create top-level project work." });
   }
 
-  if (dueDate && Number.isNaN(Date.parse(dueDate))) return res.status(400).json({ message: "Enter a valid due date." });\n  const assignee = await User.findOne({ _id: assigneeId, active: true });
+  if (dueDate && Number.isNaN(Date.parse(dueDate))) return res.status(400).json({ message: "Enter a valid due date." });
+  const assignee = await User.findOne({ _id: assigneeId, active: true });
   if (!assignee) return res.status(400).json({ message: "Choose an active team member." });
   if (req.user.role === "manager") {
     if (assignee.role !== "lead" || String(assignee.managerId) !== String(req.user._id))
