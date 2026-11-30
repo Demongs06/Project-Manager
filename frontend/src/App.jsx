@@ -104,10 +104,10 @@ function Team({user}) {
 export default function App() {
  const [user,setUser]=useState(null),[checking,setChecking]=useState(true),[registrationOpen,setRegistrationOpen]=useState(false),[theme,setTheme]=useState(()=>localStorage.getItem("workspace-theme")==="dark"?"dark":"light"),navigate=useNavigate();
  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem("workspace-theme",theme);},[theme]);
- useEffect(()=>{api("/auth/me").then(d=>setUser(d.user)).catch(()=>{}).finally(()=>setChecking(false));},[]);
+ useEffect(()=>{api("/auth/me").then(d=>setUser(d.user)).catch(()=>{}).finally(()=>setChecking(false));api("/auth/bootstrap-status").then(d=>setRegistrationOpen(Boolean(d.registrationOpen))).catch(()=>{});},[]);
  const logout=async()=>{await api("/auth/logout",{method:"POST"});setUser(null);navigate("/");};
  if(checking)return <div className="loading">Loading workspace…</div>;
  if(!user&&window.location.pathname==="/set-password")return <SetPassword onLogin={setUser}/>;
- if(!user)return <Login onLogin={setUser}/>;
+ if(!user)return <Login registrationOpen={registrationOpen} onLogin={nextUser=>{setUser(nextUser);setRegistrationOpen(false);}}/>;
  return <Shell user={user} onLogout={logout} theme={theme} onToggleTheme={()=>setTheme(current=>current==="dark"?"light":"dark")}><Routes><Route path="/" element={user.role==="admin"?<Navigate to="/admin/users" replace/>:<Dashboard user={user}/>}/><Route path="/projects/:id" element={user.role==="admin"?<Navigate to="/admin/users" replace/>:<ProjectDetail user={user}/>}/><Route path="/tickets" element={user.role==="admin"?<Navigate to="/admin/users" replace/>:<Tickets user={user}/>}/><Route path="/team" element={<Team user={user}/>}/><Route path="/admin/users" element={user.role==="admin"?<AdminUsers/>:<Navigate to="/" replace/>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes></Shell>;
 }
