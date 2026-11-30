@@ -43,6 +43,7 @@ router.post("/", allowRoles("manager"), async (req, res) => {
 });
 
 router.get("/:id", async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Project not found." });
   const project = await visibleProject(req.params.id, req.user);
   if (!project) return res.status(404).json({ message: "Project not found." });
   const [allItems, members] = await Promise.all([
@@ -67,6 +68,7 @@ router.get("/:id", async (req, res) => {
 });
 
 router.post("/:id/leads", allowRoles("manager"), async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.body.userId)) return res.status(400).json({ message: "Choose a valid project and team lead." });
   const project = await Project.findOne({ _id: req.params.id, managerId: req.user._id });
   if (!project) return res.status(404).json({ message: "Project not found." });
   const lead = await User.findOne({ _id: req.body.userId, role: "lead", managerId: req.user._id });
@@ -77,6 +79,7 @@ router.post("/:id/leads", allowRoles("manager"), async (req, res) => {
 });
 
 router.patch("/:id", allowRoles("manager"), async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Project not found." });
   const project = await Project.findOne({ _id: req.params.id, managerId: req.user._id });
   if (!project) return res.status(404).json({ message: "Project not found." });
   for (const key of ["name", "description", "status", "startDate", "dueDate"]) {
