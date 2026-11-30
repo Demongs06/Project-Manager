@@ -428,3 +428,20 @@ html[data-theme="dark"] .create-form input:focus,
 html[data-theme="dark"] .create-form textarea:focus,
 html[data-theme="dark"] .create-form select:focus,
 html[data-theme="dark"] .auth-card input:focus{border-color:#8878ed;box-shadow:0 0 0 3px #8878ed25}
+
+
+/* Light theme sidebar navigation buttons */
+html:not([data-theme="dark"]) .sidebar .nav-link{
+  background:#f2efff;
+  color:#5940c8;
+}
+html:not([data-theme="dark"]) .sidebar .nav-link:hover,
+html:not([data-theme="dark"]) .sidebar .nav-link:focus-visible{
+  background:#e6e0ff;
+  color:#432db2;
+  outline-color:#8c7be8;
+}
+html:not([data-theme="dark"]) .sidebar .logout:hover{
+  background:#f2efff;
+  color:#5940c8;
+}
