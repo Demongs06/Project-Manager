@@ -70,6 +70,10 @@ router.post("/", async (req, res) => {
     projectId, workItemId, title, description,
     raisedBy: req.user._id, employeeId: assignee._id, leadId, managerId
   });
+  item.status = "review";
+  item.progress = 0;
+  item.completedAt = null;
+  await item.save();
   const populated = await Ticket.findById(ticket._id)
     .populate("raisedBy", "name role").populate("employeeId", "name role")
     .populate("leadId", "name role").populate("workItemId", "title type");
@@ -88,6 +92,15 @@ router.patch("/:id/resolve", async (req, res) => {
   ticket.resolvedBy = req.user._id;
   ticket.resolvedAt = new Date();
   await ticket.save();
+  const otherOpenTicket = await Ticket.exists({ workItemId: ticket.workItemId, _id: { $ne: ticket._id }, status: "open" });
+  if (!otherOpenTicket) {
+    const item = await WorkItem.findById(ticket.workItemId);
+    if (item && item.status === "review") {
+      item.status = "in-progress";
+      item.completedAt = null;
+      await item.save();
+    }
+  }
   publish(req, ticket.projectId);
   const populated = await Ticket.findById(ticket._id)
     .populate("raisedBy", "name role").populate("employeeId", "name role")
