@@ -105,6 +105,7 @@ router.post("/", async (req, res) => {
 });
 
 router.patch("/:id", async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Task not found." });
   const item = await WorkItem.findById(req.params.id);
   if (!item) return res.status(404).json({ message: "Task not found." });
   const access = await getProjectAccess(item.projectId, req.user);
@@ -115,8 +116,15 @@ router.patch("/:id", async (req, res) => {
   if (!isManager && !isLead && !isAssignee)
     return res.status(403).json({ message: "You cannot edit this task." });
 
-  if (req.body.title !== undefined) item.title = String(req.body.title).trim();
-  if (req.body.description !== undefined) item.description = String(req.body.description).trim();
+  if (req.body.title !== undefined) {
+    const title = String(req.body.title).trim();
+    if (!title || title.length > 160) return res.status(400).json({ message: "Task title must be 1–160 characters." });
+    item.title = title;
+  }
+  if (req.body.description !== undefined) {
+    if (String(req.body.description).length > 3000) return res.status(400).json({ message: "Task description must be 3,000 characters or fewer." });
+    item.description = String(req.body.description).trim();
+  }
   if (req.body.priority !== undefined && ["low", "medium", "high", "urgent"].includes(req.body.priority)) item.priority = req.body.priority;
   if (req.body.status === "done" || Number(req.body.progress) === 100) {
     const hasIncompleteDescendants = async id => {
@@ -154,6 +162,7 @@ router.patch("/:id", async (req, res) => {
 });
 
 router.delete("/:id", async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Task not found." });
   const item = await WorkItem.findById(req.params.id);
   if (!item) return res.status(404).json({ message: "Task not found." });
   const access = await getProjectAccess(item.projectId, req.user);
