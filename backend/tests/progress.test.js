@@ -61,3 +61,22 @@ test("counts a linked ticket once when both legacy and array references exist", 
   assert.equal(result.updates.length, 1);
   assert.equal(result.progress, 0);
 });
+
+test("parent completes at 100 percent and reopens when new child work is added", () => {
+  const completed = calculateProgress([
+    { _id: "parent", parentId: null, status: "todo", progress: 0 },
+    { _id: "first", parentId: "parent", status: "done", progress: 100 }
+  ], []);
+  const completedParent = completed.updates.find(update => String(update.item._id) === "parent");
+  assert.equal(completedParent.progress, 100);
+  assert.equal(completedParent.status, "done");
+
+  const reopened = calculateProgress([
+    { _id: "parent", parentId: null, status: "done", progress: 100 },
+    { _id: "first", parentId: "parent", status: "done", progress: 100 },
+    { _id: "new-child", parentId: "parent", status: "todo", progress: 0 }
+  ], []);
+  const reopenedParent = reopened.updates.find(update => String(update.item._id) === "parent");
+  assert.equal(reopenedParent.progress, 50);
+  assert.equal(reopenedParent.status, "in-progress");
+});
