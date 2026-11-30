@@ -6,6 +6,7 @@ import jwt from "jsonwebtoken";
 import User from "./models/User.js";
 import Project from "./models/Project.js";
 import WorkItem from "./models/WorkItem.js";
+import Ticket from "./models/Ticket.js";
 import mongoose from "mongoose";
 import cors from "cors";
 import helmet from "helmet";
@@ -100,7 +101,10 @@ io.on("connection", socket => {
       const user = socket.data.user;
       const projects = await Project.find({ _id: { $in: ids } }).select("managerId teamLeadIds");
       const memberProjectIds = user.role === "member"
-        ? new Set((await WorkItem.distinct("projectId", { projectId: { $in: ids }, assigneeId: user._id })).map(String))
+        ? new Set([
+          ...(await WorkItem.distinct("projectId", { projectId: { $in: ids }, assigneeId: user._id })),
+          ...(await Ticket.distinct("projectId", { projectId: { $in: ids }, $or: [{ raisedBy: user._id }, { employeeId: user._id }, { employeeIds: user._id }] }))
+        ].map(String))
         : new Set();
 
       for (const project of projects) {
