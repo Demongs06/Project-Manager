@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import WorkItem from "../models/WorkItem.js";
 import Project from "../models/Project.js";
 import User from "../models/User.js";
+import Ticket from "../models/Ticket.js";
 import { requireAuth } from "../middleware/auth.js";
 
 const router = Router();
@@ -105,7 +106,8 @@ router.patch("/:id", async (req, res) => {
       return res.status(409).json({ message: "Complete all child tasks before completing this item." });
   }
   if (req.body.status !== undefined && ["todo", "in-progress", "review", "done"].includes(req.body.status)) {
-    item.status = req.body.status;
+    const hasOpenTicket = await Ticket.exists({ workItemId: item._id, status: "open" });
+    item.status = hasOpenTicket ? "review" : req.body.status;
     if (item.status === "done") item.progress = 100;
     if (item.status === "todo") item.progress = 0;
     item.completedAt = item.status === "done" ? new Date() : null;
